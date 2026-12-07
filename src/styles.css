@@ -513,3 +513,46 @@ body.resizing iframe { pointer-events: none; }
 [data-theme='dark'][data-etheme='mono'] { --tk-keyword: #fff; --tk-tag: #fff; --tk-attr: #bdbdbd; --tk-string: #a8a8a8; --tk-number: #d4d4d4; --tk-comment: #5c5c5c; --tk-fn: #f0f0f0; --tk-var: #e6e6e6; --tk-class: #fff; --tk-punct: #8a8a8a; }
 [data-etheme='mono'] .cm-line .ͼ1, [data-etheme='mono'] { }
 [data-theme='dark'] .brand img { box-shadow: 0 0 0 1px #333; border-radius: 8px; }
+
+/* ---- login ---- */
+.login { min-height: 100vh; display: grid; place-items: center; background: var(--bg); padding: 24px; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 22px 22px; }
+.login-card { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 40px 32px 28px; text-align: center; box-shadow: var(--shadow); }
+.login-logo { border-radius: 18px; margin-bottom: 14px; }
+[data-theme='dark'] .login-logo { box-shadow: 0 0 0 1px #333; }
+.login-card h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em; }
+.login-card .muted { font-size: 14px; margin: 0 0 22px; line-height: 1.6; }
+.login-gh { display: flex; width: 100%; justify-content: center; gap: 10px; padding: 12px 16px; font-size: 15px; font-weight: 600; border-radius: 12px; text-decoration: none; }
+.login-note { font-size: 12px; color: var(--muted); margin: 16px 0 10px; line-height: 1.7; }
+.login-src { font-size: 12px; color: var(--muted); }
+.login-err { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-bottom: 14px; }
+/* ---- user ---- */
+.user-btn { border: 0; background: none; padding: 0; margin-left: 4px; cursor: pointer; border-radius: 50%; display: grid; }
+.user-btn img { border-radius: 50%; border: 1px solid var(--line); }
+.user-menu { position: fixed; z-index: 60; min-width: 220px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; }
+.um-head { display: flex; gap: 10px; align-items: center; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.um-head img { border-radius: 50%; }
+.um-head div { display: flex; flex-direction: column; font-size: 13px; }
+.um-head span { color: var(--muted); font-size: 12px; }
+.user-menu button, .user-menu a { display: flex; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; border-radius: 8px; cursor: pointer; text-decoration: none; }
+.user-menu button:hover, .user-menu a:hover { background: var(--surface-2); }
+/* ---- folder ---- */
+.folder-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; margin-bottom: 14px; }
+.folder-bar span { flex: 1; }
+.folder-bar.warn { border-style: dashed; }
+.fs-banner { position: fixed; z-index: 55; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); font-size: 13px; }
+/* ---- guide ---- */
+.guide { padding: 26px 26px 18px; }
+.guide h2 { font-size: 20px; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+.guide p { line-height: 1.7; font-size: 14px; }
+.guide .small { font-size: 12px; }
+.g-hero img { border-radius: 16px; margin-bottom: 10px; }
+.g-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.g-list li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.g-steps { padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.6; }
+.g-steps code { background: var(--surface-2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+.g-status { font-size: 13px; display: flex; gap: 6px; align-items: center; min-height: 18px; }
+.g-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.g-dots { display: flex; gap: 6px; }
+.g-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.g-dots i.on { background: var(--fg); width: 18px; border-radius: 4px; }
+.g-btns { display: flex; gap: 8px; }

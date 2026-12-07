@@ -1,3 +1,4 @@
+import * as fs from './storage.js';
 import './styles.css';
 import LZString from 'lz-string';
 import { settings } from './settings.js';
@@ -83,6 +84,7 @@ window.fude = app; // handy for debugging
 const PENS = 'fude.pens';
 const loadPens = () => { try { return JSON.parse(localStorage.getItem(PENS)) || {}; } catch { return {}; } };
 const savePens = (p) => localStorage.setItem(PENS, JSON.stringify(p));
+const fsWrite = (pen) => fs.writePen(pen).catch((e) => { console.warn(e); toast('フォルダーへの保存に失敗しました: ' + e.message, 'error'); });
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function newPen(data = STARTER) {
@@ -96,8 +98,9 @@ function persist(silent) {
   pens[app.pen.id] = app.pen;
   savePens(pens);
   localStorage.setItem('fude.current', app.pen.id);
+  fsWrite({ ...app.pen });
   setSaved(true);
-  if (!silent) toast('保存しました');
+  if (!silent) toast(fs.fsState() === 'connected' ? `「${fs.folderName()}」フォルダーに保存しました` : '保存しました（ブラウザ内）');
 }
 app.persist = persist;
 
@@ -156,6 +159,7 @@ function boot() {
       <button class="icon-btn" data-act="new" title="新しいペン">${icon('plus')}</button>
       <button class="icon-btn" data-act="theme" title="テーマ切替"></button>
       <button class="icon-btn" data-act="settings" title="設定 (Ctrl+,)">${icon('settings')}</button>
+      <button class="user-btn" data-act="user" title="@${escapeHtml(app.user?.login || '')}"><img src="${escapeHtml(app.user?.avatar || '/icon.svg')}" alt="" width="28" height="28"></button>
     </div>
   </header>
   <div class="shell">
@@ -244,6 +248,7 @@ function boot() {
     pen = pens[localStorage.getItem('fude.current')] || Object.values(pens).sort((a, b) => b.updated - a.updated)[0] || newPen();
   }
   loadPen(pen);
+  initStorage();
 
   settings.on(onSettingChange);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); });
@@ -540,6 +545,7 @@ function wireTopbar() {
     if (a === 'save') persist();
     if (a === 'share') openShare();
     if (a === 'pens') openPens();
+    if (a === 'user') openUserMenu(b);
     if (a === 'new') { persist(true); loadPen(newPen({ title: '無題のペン', html: '', css: '', js: '' })); toast('新しいペンを作りました'); }
     if (a === 'theme') { const order = ['light', 'dark', 'auto']; settings.set('theme', order[(order.indexOf(settings.get('theme')) + 1) % 3]); toast('テーマ: ' + { light: 'ライト', dark: 'ダーク', auto: '自動' }[settings.get('theme')]); }
     if (a === 'settings') openSettings(app);
@@ -637,19 +643,20 @@ function openPens() {
   const pens = Object.values(loadPens()).sort((a, b) => b.updated - a.updated);
   const { el, close } = modal(`
     <div class="modal-head"><h3>${icon('folder')}マイペン <small>${pens.length}</small></h3><button class="icon-btn" data-close>${icon('close')}</button></div>
-    <div class="modal-body"><div class="pen-grid">${pens.map((p) => `
+    <div class="modal-body">${folderBar()}<div class="pen-grid">${pens.map((p) => `
       <div class="pen-card ${p.id === app.pen.id ? 'current' : ''}" data-id="${p.id}">
         <div class="pen-thumb"><iframe sandbox tabindex="-1" loading="lazy"></iframe></div>
         <div class="pen-meta"><b>${escapeHtml(p.title)}</b><span>${new Date(p.updated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>
         <button class="icon-btn xs pen-del" title="削除">${icon('trash', 14)}</button>
       </div>`).join('')}</div></div>`, { cls: 'w-820' });
+  wireFolderBar(el, () => { close(); openPens(); });
   el.querySelectorAll('.pen-card').forEach((card, i) => {
     const p = pens[i];
     if (i < 24) card.querySelector('iframe').srcdoc = buildDocument(p, { hook: false });
     card.addEventListener('click', (e) => {
       if (e.target.closest('.pen-del')) {
         if (!confirm(`「${p.title}」を削除しますか？`)) return;
-        const all = loadPens(); delete all[p.id]; savePens(all); card.remove();
+        const all = loadPens(); delete all[p.id]; savePens(all); fs.deletePen(p.id).catch(() => {}); card.remove();
         if (p.id === app.pen.id) loadPen(Object.values(all)[0] || newPen());
         return;
       }
@@ -671,10 +678,172 @@ function toast(msg, kind = '') {
   setTimeout(() => t.remove(), 3000);
 }
 
+// ---------------- GitHub login gate ----------------
+async function start() {
+  const params = new URLSearchParams(location.search);
+  const err = params.get('login_error');
+  if (err) history.replaceState(null, '', '/' + location.hash);
+  let user = null;
+  try {
+    const r = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+    if (r.ok) user = (await r.json()).user;
+  } catch {}
+  if (!user) return renderLogin(err);
+  app.user = user;
+  boot();
+}
+
+function renderLogin(err) {
+  applyTheme();
+  document.title = 'ログイン — Codepilot';
+  root.innerHTML = `
+  <div class="login">
+    <div class="login-card">
+      <img src="/icon.svg" alt="" width="76" height="76" class="login-logo">
+      <h1>Codepilot</h1>
+      <p class="muted">HTML・CSS・JS をブラウザで書いて、AI と一緒に作れるコードエディター</p>
+      ${err ? `<div class="login-err">${escapeHtml(err)}</div>` : ''}
+      <a class="btn primary login-gh" href="/api/auth/login">${icon('github', 20)}<span>GitHub でログイン</span></a>
+      <p class="login-note">使うには GitHub アカウントでのログインが必要です。<br>取得するのは公開プロフィール（ユーザー名とアイコン）だけです。</p>
+      <a class="login-src" href="https://github.com/orokichi/fude" target="_blank" rel="noopener">オープンソース（MIT）</a>
+    </div>
+  </div>`;
+}
+
+function openUserMenu(anchor) {
+  document.querySelector('.user-menu')?.remove();
+  const r = anchor.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.className = 'user-menu';
+  m.style.top = r.bottom + 8 + 'px';
+  m.style.right = innerWidth - r.right + 'px';
+  m.innerHTML = `<div class="um-head"><img src="${escapeHtml(app.user.avatar)}" alt="" width="36" height="36"><div><b>${escapeHtml(app.user.name)}</b><span>@${escapeHtml(app.user.login)}</span></div></div>
+    <button data-um="folder">${icon('folder', 16)}保存フォルダー</button>
+    <button data-um="guide">${icon('chat', 16)}はじめかたガイド</button>
+    <a href="/api/auth/logout" data-um="logout">${icon('external', 16)}ログアウト</a>`;
+  document.body.appendChild(m);
+  const off = (e) => { if (!m.contains(e.target) && e.target !== anchor) { m.remove(); document.removeEventListener('mousedown', off); } };
+  setTimeout(() => document.addEventListener('mousedown', off));
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-um]'); if (!b) return;
+    if (b.dataset.um === 'logout') { persist(true); return; }
+    m.remove();
+    if (b.dataset.um === 'folder') openPens();
+    if (b.dataset.um === 'guide') openGuide();
+  });
+}
+
+// ---------------- pens folder (File System Access) ----------------
+async function initStorage() {
+  const st = await fs.restore();
+  if (st === 'connected') await syncFromFolder();
+  else if (st === 'needs-permission') showReconnect();
+  if (!localStorage.getItem('cp.setupDone')) openGuide();
+}
+
+async function syncFromFolder(migrate = false) {
+  const fromDisk = await fs.readAll();
+  if (!fromDisk) return;
+  const local = loadPens();
+  if (migrate) for (const p of Object.values(local)) if (!fromDisk[p.id]) { await fs.writePen(p); fromDisk[p.id] = p; }
+  savePens(fromDisk);
+  const cur = fromDisk[app.pen?.id] || Object.values(fromDisk).sort((a, b) => b.updated - a.updated)[0];
+  if (cur && cur.id !== app.pen?.id) loadPen(cur);
+  else if (!cur && app.pen) await fs.writePen({ ...app.pen, ...app.currentCode() });
+}
+
+function showReconnect() {
+  document.querySelector('.fs-banner')?.remove();
+  const b = document.createElement('div');
+  b.className = 'fs-banner';
+  b.innerHTML = `${icon('folder', 16)}<span>保存フォルダー「${escapeHtml(fs.folderName())}」への再接続が必要です</span><button class="btn sm primary">再接続</button><button class="icon-btn xs" title="閉じる">${icon('close', 14)}</button>`;
+  document.body.appendChild(b);
+  b.querySelector('.btn').addEventListener('click', async () => {
+    if (await fs.reconnect()) { b.remove(); await syncFromFolder(); toast('保存フォルダーに再接続しました'); }
+    else toast('アクセスが許可されませんでした', 'error');
+  });
+  b.querySelector('.icon-btn').addEventListener('click', () => b.remove());
+}
+
+function folderBar() {
+  const st = fs.fsState();
+  if (!fs.supported) return `<div class="folder-bar warn">${icon('folder', 16)}<span>このブラウザはフォルダー保存に未対応です（PC の Chrome / Edge で使えます）。今はブラウザ内に保存しています。</span></div>`;
+  if (st === 'connected') return `<div class="folder-bar ok">${icon('folder', 16)}<span>保存先: <b>${escapeHtml(fs.folderName())}</b> フォルダー（ペンごとに index.html / style.css / script.js）</span><button class="btn sm" data-fs="change">変更</button></div>`;
+  if (st === 'needs-permission') return `<div class="folder-bar warn">${icon('folder', 16)}<span>「${escapeHtml(fs.folderName())}」フォルダーへの再接続が必要です</span><button class="btn sm primary" data-fs="reconnect">再接続</button></div>`;
+  return `<div class="folder-bar warn">${icon('folder', 16)}<span>保存フォルダーが未設定です。今はブラウザ内に保存しています。</span><button class="btn sm primary" data-fs="change">フォルダーを作成</button></div>`;
+}
+function wireFolderBar(el, refresh) {
+  el.querySelector('[data-fs="change"]')?.addEventListener('click', async () => { if (await pickFolder()) refresh(); });
+  el.querySelector('[data-fs="reconnect"]')?.addEventListener('click', async () => {
+    if (await fs.reconnect()) { document.querySelector('.fs-banner')?.remove(); await syncFromFolder(); refresh(); }
+  });
+}
+async function pickFolder() {
+  try {
+    const name = await fs.chooseFolder();
+    persist(true);
+    await syncFromFolder(true);
+    document.querySelector('.fs-banner')?.remove();
+    toast(`「${name}」フォルダーを作成して接続しました`);
+    return true;
+  } catch (e) {
+    if (e?.name !== 'AbortError') toast('フォルダーを接続できませんでした: ' + (e?.message || e), 'error');
+    return false;
+  }
+}
+
+// ---------------- first-run guide ----------------
+function openGuide() {
+  let step = 0;
+  const steps = [
+    () => `<div class="g-hero"><img src="/icon.svg" alt="" width="64" height="64"></div>
+      <h2>ようこそ、${escapeHtml(app.user?.name || '')} さん</h2>
+      <p>Codepilot は HTML・CSS・JS を書くと右下にすぐ結果が出るエディターです。最初に、作ったペンを保存する<b>専用フォルダー</b>をパソコンに作ります。</p>
+      <ul class="g-list"><li>${icon('check', 16)}GitHub でログイン済み（@${escapeHtml(app.user?.login || '')}）</li><li>${icon('folder', 16)}保存フォルダーを作る</li><li>${icon('key', 16)}AI を使うなら Groq キー（あとでも OK）</li></ul>`,
+    () => fs.supported ? `<h2>${icon('folder', 22)} 保存フォルダーを作る</h2>
+      <ol class="g-steps">
+        <li><b>「フォルダーを選んで作成」</b>を押します</li>
+        <li>保存したい場所（例: <b>ドキュメント</b>）を選んで<b>「フォルダーを選択」</b></li>
+        <li>ブラウザに「ファイルの編集を許可しますか？」と出たら<b>「ファイルを編集できるようにする」</b>を押します</li>
+        <li>選んだ場所の中に <code>Codepilot</code> フォルダーが作られ、ペンごとに <code>index.html</code>・<code>style.css</code>・<code>script.js</code> が保存されます</li>
+      </ol>
+      <p class="muted small">次にアプリを開いたとき「再接続」を求められたら、ボタンを押して許可するだけで続きから使えます。</p>
+      <div class="g-status">${fs.fsState() === 'connected' ? `${icon('check', 16)}「${escapeHtml(fs.folderName())}」に接続済み` : ''}</div>`
+      : `<h2>${icon('folder', 22)} 保存フォルダー</h2><p>このブラウザはフォルダーへの保存に対応していません。<b>パソコンの Chrome か Edge</b> で開くと、専用フォルダーに保存できます。</p><p class="muted small">それまではブラウザ内に保存されます。</p>`,
+    () => `<h2>${icon('key', 22)} AI を使う準備（任意）</h2>
+      <p>左の <b>Codepilot</b> や <b>Trace Mode</b> を使うには、無料の Groq API キーが必要です。</p>
+      <ol class="g-steps"><li>console.groq.com でキーを作成</li><li>設定 → AI にキーを貼り付け</li></ol>
+      <p class="muted small">キーはこのブラウザにだけ保存されます。</p>`,
+  ];
+  const { el, close } = modal(`<div class="guide"><div class="g-body"></div><div class="g-foot"><div class="g-dots"></div><div class="g-btns"></div></div></div>`, { cls: 'w-560', onClose: () => localStorage.setItem('cp.setupDone', '1') });
+  const render = () => {
+    el.querySelector('.g-body').innerHTML = steps[step]();
+    el.querySelector('.g-dots').innerHTML = steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('');
+    const connected = fs.fsState() === 'connected';
+    const btns = [];
+    if (step > 0) btns.push(`<button class="btn" data-g="back">戻る</button>`);
+    if (step === 1 && fs.supported && !connected) btns.push(`<button class="btn" data-g="skip">あとで</button><button class="btn primary" data-g="pick">${icon('folder', 16)}フォルダーを選んで作成</button>`);
+    else if (step === steps.length - 1) btns.push(`<button class="btn" data-g="done">はじめる</button><button class="btn primary" data-g="key">キーを設定する</button>`);
+    else btns.push(`<button class="btn primary" data-g="next">次へ</button>`);
+    el.querySelector('.g-btns').innerHTML = btns.join('');
+  };
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    const g = b.dataset.g;
+    if (g === 'back') step--;
+    if (g === 'next' || g === 'skip') step++;
+    if (g === 'pick') { if (await pickFolder()) step++; }
+    if (g === 'done') return close();
+    if (g === 'key') { close(); openSettings(app, 'ai'); return; }
+    render();
+  });
+  render();
+}
+
 export { app, modelList };
 
 // ---------------- start ----------------
 if (hash.startsWith('#/v/')) renderPublished(hash.slice(4));
-else boot();
+else start();
 window.addEventListener('hashchange', () => { if (/^#\/(v|p)\//.test(location.hash)) location.reload(); });
 

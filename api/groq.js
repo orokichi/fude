@@ -1,7 +1,10 @@
 // Optional pass-through proxy to Groq (the user's own key is sent per request; nothing is stored).
+import { userFrom } from './_lib/session.js';
+
 export const config = { runtime: 'edge' };
 
 export default async function handler(req) {
+  if (!(await userFrom(req))) return new Response(JSON.stringify({ error: { message: 'GitHub でログインしてください' } }), { status: 401 });
   const url = new URL(req.url);
   const path = url.searchParams.get('path') || '/chat/completions';
   if (!/^\/(chat\/completions|models)$/.test(path)) return new Response('bad path', { status: 400 });

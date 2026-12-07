@@ -1,4 +1,4 @@
-import { EditorState, Compartment, StateEffect, StateField, RangeSetBuilder } from '@codemirror/state';
+import { EditorState, Prec, Compartment, StateEffect, StateField, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection,
   dropCursor, rectangularSelection, crosshairCursor, highlightSpecialChars, highlightWhitespace,
@@ -6,7 +6,8 @@ import {
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, acceptCompletion } from '@codemirror/autocomplete';
+import { extraCompletions } from './completions.js';
 import {
   syntaxHighlighting, HighlightStyle, indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit,
 } from '@codemirror/language';
@@ -122,7 +123,7 @@ function configured(lang, ro) {
   if (s.indentGuides) ext.push(indentGuidePlugin());
   ext.push(EditorState.tabSize.of(Number(s.tabSize)), indentUnit.of(s.useTabs ? '\t' : ' '.repeat(Number(s.tabSize))));
   if (s.closeBrackets && !ro) ext.push(closeBrackets(), keymap.of(closeBracketsKeymap));
-  if (s.autocomplete && !ro) ext.push(autocompletion({ icons: true }), keymap.of(completionKeymap));
+  if (s.autocomplete && !ro) ext.push(extraCompletions[lang], autocompletion({ icons: true, activateOnTyping: true, maxRenderedOptions: 40 }), Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }, ...completionKeymap])));
   if (s.emmet && EMMET_SYNTAX[lang] && !ro) ext.push(abbreviationTracker({ syntax: EMMET_SYNTAX[lang] }), keymap.of([{ key: 'Tab', run: expandAbbreviation }]));
   ext.push(drawSelection({ cursorBlinkRate: Number(s.cursorBlink) }));
   return ext;
