@@ -1,0 +1,155 @@
+import { SCHEMA, SECTIONS, settings } from './settings.js';
+import { modelList, refreshModels, prettyName } from './ai.js';
+import { escapeHtml } from './preview.js';
+
+export function openSettings(app, startSection = 'appearance') {
+  const { icon } = app;
+  const { el } = app.modal(`
+    <div class="modal-head"><h3>${icon('settings')}設定 <small>${SCHEMA.length} 項目</small></h3>
+      <input class="set-search" placeholder="設定を検索" spellcheck="false">
+      <button class="icon-btn" data-close>${icon('close')}</button></div>
+    <div class="settings">
+      <nav class="set-nav">${SECTIONS.map((s) => `<button data-sec="${s.id}">${s.label}<small>${SCHEMA.filter((x) => x.section === s.id).length || ''}</small></button>`).join('')}
+        <div class="set-nav-foot"><button class="link" data-reset>すべて初期値に戻す</button>
+        <a class="link" href="https://github.com/orokichi/fude" target="_blank" rel="noopener">${icon('github', 14)} GitHub</a></div></nav>
+      <div class="set-body"></div>
+    </div>`, { cls: 'w-860 settings-modal' });
+
+  const body = el.querySelector('.set-body');
+  let section = startSection;
+  let query = '';
+
+  function row(s) {
+    const v = settings.get(s.key);
+    let ctl = '';
+    if (s.type === 'toggle') ctl = `<label class="switch"><input type="checkbox" data-k="${s.key}" ${v ? 'checked' : ''}><span></span></label>`;
+    if (s.type === 'segment') ctl = `<div class="seg">${s.options.map(([val, lab]) => `<button data-k="${s.key}" data-v="${val}" class="${String(v) === String(val) ? 'on' : ''}">${lab}</button>`).join('')}</div>`;
+    if (s.type === 'select') ctl = `<select data-k="${s.key}">${s.options.map(([val, lab]) => `<option value="${val}" ${v === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>`;
+    if (s.type === 'range') ctl = `<div class="range"><input type="range" data-k="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${v}"><output>${fmt(v, s)}</output></div>`;
+    if (s.type === 'swatch') ctl = `<div class="swatches">${s.options.map((c) => `<button data-k="${s.key}" data-v="${c}" class="${v === c ? 'on' : ''}" style="--c:${c}" title="${c}"></button>`).join('')}<label class="sw-custom" title="カスタム"><input type="color" data-k="${s.key}" value="${v}"></label></div>`;
+    if (s.type === 'secret') ctl = `<div class="secret">
+        <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="gsk_..." autocomplete="off" spellcheck="false">
+        <button class="btn sm" data-test>${icon('key', 15)}接続テスト</button>
+      </div><div class="secret-status muted">${v ? '保存済み' : '<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> で無料で発行できます'}</div>`;
+    if (s.type === 'model') return `<div class="set-row col" data-row="${s.key}"><div class="set-label"><b>${s.label}</b><span>Codepilot と Trace Mode で使うモデル。キーを設定すると、あなたのアカウントで使えるモデルを自動で確認します</span></div>${modelPicker()}</div>`;
+    return `<div class="set-row ${s.type === 'secret' ? 'col' : ''}" data-row="${s.key}"><div class="set-label"><b>${s.label}</b>${s.desc ? `<span>${s.desc}</span>` : ''}</div><div class="set-ctl">${ctl}</div></div>`;
+  }
+
+  function modelPicker() {
+    const cur = settings.get('model');
+    const list = modelList();
+    const hasLive = !!localStorage.getItem('fude.liveModels');
+    return `<div class="model-grid">${list.map((m) => `
+      <button class="model-card ${m.id === cur ? 'on' : ''} ${m.available === false ? 'na' : ''}" data-model="${m.id}">
+        <span class="mc-top"><b>${escapeHtml(m.name)}</b>${m.id === cur ? `<i class="mc-check">${icon('check', 14)}</i>` : ''}</span>
+        <span class="mc-vendor">${escapeHtml(m.vendor)}${m.speed ? ` ・ 約${m.speed} tok/s` : ''}</span>
+        <span class="mc-note">${escapeHtml(m.note || '')}</span>
+        <span class="mc-tags">${(m.tags || []).map((t) => `<em>${t}</em>`).join('')}${m.available === false ? '<em class="warn">このキーでは利用不可</em>' : m.available ? '<em class="ok">利用可</em>' : ''}</span>
+        <code>${escapeHtml(m.id)}</code>
+      </button>`).join('')}</div>
+      <div class="model-foot"><button class="btn sm" data-refresh-models>${icon('refresh', 15)}モデル一覧を更新</button><span class="muted">${hasLive ? 'あなたのキーで使えるモデルを確認済み' : 'キーを設定すると自動で確認します'}</span></div>`;
+  }
+
+  function fmt(v, s) { return (s.step < 1 ? Number(v).toFixed(s.step < 0.1 ? 2 : 1) : v) + (s.unit || ''); }
+
+  function render() {
+    el.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('on', !query && b.dataset.sec === section));
+    const items = query
+      ? SCHEMA.filter((s) => (s.label + (s.desc || '') + s.key).toLowerCase().includes(query.toLowerCase()))
+      : SCHEMA.filter((s) => s.section === section);
+    const title = query ? `「${escapeHtml(query)}」の検索結果` : SECTIONS.find((s) => s.id === section).label;
+    body.innerHTML = `<h4 class="set-title">${title}</h4>${items.map(row).join('') || '<p class="muted">見つかりませんでした</p>'}
+      ${!query && section === 'appearance' ? themePreview() : ''}${!query && section === 'data' ? dataPanel() : ''}`;
+  }
+
+  function dataPanel() {
+    const pens = Object.keys(JSON.parse(localStorage.getItem('fude.pens') || '{}')).length;
+    return `<div class="set-row"><div class="set-label"><b>ペンを書き出す</b><span>保存されている ${pens} 個のペンを JSON ファイルにバックアップ</span></div><button class="btn sm" data-data="export">${icon('download', 15)}書き出す</button></div>
+    <div class="set-row"><div class="set-label"><b>ペンを読み込む</b><span>書き出した JSON ファイルから復元（同じペンは上書き）</span></div><label class="btn sm" style="margin:0">${icon('folder', 15)}ファイルを選ぶ<input type="file" accept="application/json" data-data="import" hidden></label></div>
+    <div class="set-row"><div class="set-label"><b>保存場所</b><span>ペン・設定・API キーはこのブラウザの中（localStorage）だけに保存され、サーバーには送られません</span></div></div>
+    <div class="set-row"><div class="set-label"><b>すべてのペンを削除</b><span>元に戻せません</span></div><button class="btn sm danger" data-data="wipe">${icon('trash', 15)}削除</button></div>`;
+  }
+
+  function themePreview() {
+    return `<div class="theme-preview"><div class="tp-line"><span style="color:var(--tk-comment)">// エディターの配色プレビュー</span></div>
+    <div class="tp-line"><span style="color:var(--tk-keyword)">const</span> <span style="color:var(--tk-var)">greet</span> <span style="color:var(--tk-punct)">=</span> <span style="color:var(--tk-punct)">(</span><span style="color:var(--tk-var)">name</span><span style="color:var(--tk-punct)">)</span> <span style="color:var(--tk-punct)">=&gt;</span> <span style="color:var(--tk-string)">\`Hello \${name}\`</span><span style="color:var(--tk-punct)">;</span></div>
+    <div class="tp-line"><span style="color:var(--tk-punct)">&lt;</span><span style="color:var(--tk-tag)">div</span> <span style="color:var(--tk-attr)">class</span><span style="color:var(--tk-punct)">=</span><span style="color:var(--tk-string)">"card"</span><span style="color:var(--tk-punct)">&gt;</span><span style="color:var(--tk-number)">42</span><span style="color:var(--tk-punct)">&lt;/</span><span style="color:var(--tk-tag)">div</span><span style="color:var(--tk-punct)">&gt;</span></div></div>`;
+  }
+
+  el.querySelector('.set-nav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sec]');
+    if (b) { section = b.dataset.sec; query = ''; el.querySelector('.set-search').value = ''; render(); }
+    if (e.target.closest('[data-reset]') && confirm('API キー以外の設定をすべて初期値に戻しますか？')) { settings.reset(); render(); app.toast('初期値に戻しました'); }
+  });
+  el.querySelector('.set-search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
+
+  body.addEventListener('click', async (e) => {
+    const seg = e.target.closest('button[data-k][data-v]');
+    if (seg) {
+      const s = SCHEMA.find((x) => x.key === seg.dataset.k);
+      const raw = seg.dataset.v;
+      const opt = s.options.find((o) => String(Array.isArray(o) ? o[0] : o) === raw);
+      settings.set(s.key, Array.isArray(opt) ? opt[0] : opt);
+      render();
+    }
+    const mc = e.target.closest('[data-model]');
+    if (mc) { settings.set('model', mc.dataset.model); render(); app.toast(`モデル: ${prettyName(mc.dataset.model)}`); }
+    if (e.target.closest('[data-refresh-models]')) await testKey(true);
+    if (e.target.closest('[data-test]')) await testKey(false);
+    const dd = e.target.closest('button[data-data]');
+    if (dd?.dataset.data === 'export') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([localStorage.getItem('fude.pens') || '{}'], { type: 'application/json' }));
+      a.download = `fude-pens-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    }
+    if (dd?.dataset.data === 'wipe' && confirm('すべてのペンを削除します。よろしいですか？')) { localStorage.removeItem('fude.pens'); app.toast('すべてのペンを削除しました'); location.reload(); }
+  });
+  body.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-k]'); if (!inp) return;
+    const s = SCHEMA.find((x) => x.key === inp.dataset.k);
+    if (inp.type === 'checkbox') settings.set(s.key, inp.checked);
+    else if (inp.type === 'range') { settings.set(s.key, Number(inp.value)); inp.nextElementSibling.textContent = fmt(inp.value, s); }
+    else if (inp.type === 'color') settings.set(s.key, inp.value);
+    else if (inp.tagName === 'SELECT') settings.set(s.key, inp.value);
+    else if (s.type === 'secret') { settings.set(s.key, inp.value.trim()); localStorage.removeItem('fude.liveModels'); }
+  });
+  body.addEventListener('change', async (e) => {
+    if (e.target.matches('input[data-data="import"]')) {
+      try {
+        const data = JSON.parse(await e.target.files[0].text());
+        const cur = JSON.parse(localStorage.getItem('fude.pens') || '{}');
+        localStorage.setItem('fude.pens', JSON.stringify({ ...cur, ...data }));
+        app.toast(`${Object.keys(data).length} 個のペンを読み込みました`); render();
+      } catch { app.toast('読み込めないファイルです', 'error'); }
+      return;
+    }
+    const inp = e.target.closest('[data-k]');
+    if (inp?.type === 'color' || inp?.tagName === 'SELECT') render();
+    if (inp && SCHEMA.find((x) => x.key === inp.dataset.k)?.type === 'secret' && inp.value.trim()) testKey(false);
+  });
+
+  async function testKey(isRefresh) {
+    const st = body.querySelector('.secret-status');
+    if (st) st.innerHTML = '<span class="spinner"></span> 確認中…';
+    try {
+      const ids = await refreshModels();
+      const chat = ids.filter((id) => !/(whisper|orpheus|guard-2)/.test(id)).length;
+      app.toast(`接続OK。使えるモデル ${chat} 個を確認しました`);
+      if (!ids.includes(settings.get('model'))) {
+        const pick = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'].find((m) => ids.includes(m));
+        if (pick) settings.set('model', pick);
+      }
+      if (!isRefresh && section !== 'ai') section = 'ai';
+      render();
+      const st2 = body.querySelector('.secret-status');
+      if (st2) st2.innerHTML = `<span class="ok-dot"></span> 接続できました（${chat} モデル利用可）`;
+    } catch (err) {
+      const st2 = body.querySelector('.secret-status');
+      if (st2) st2.innerHTML = `<span class="err-dot"></span> ${escapeHtml(err.message)}`;
+      else app.toast(err.message, 'error');
+    }
+  }
+
+  render();
+  return el;
+}

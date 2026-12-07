@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b5bf6"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#ec4899"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9e6ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <path d="M0 360 C120 300 220 420 512 330 L512 396 Q512 512 396 512 L116 512 Q0 512 0 396Z" fill="#000" opacity=".12"/>
+  <!-- brackets -->
+  <path d="M168 168 L92 256 L168 344" fill="none" stroke="url(#ink)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M344 168 L420 256 L344 344" fill="none" stroke="url(#ink)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- brush (fude) -->
+  <g transform="rotate(28 256 256)">
+    <rect x="236" y="92" width="40" height="170" rx="16" fill="#fff"/>
+    <rect x="236" y="236" width="40" height="26" fill="#fbbf24"/>
+    <path d="M232 262 h48 c4 44 -8 90 -24 128 c-16 -38 -28 -84 -24 -128z" fill="#1e1b4b"/>
+  </g>
+</svg>
