@@ -10,16 +10,32 @@ export function initPilot(app, el) {
   const { icon, settings } = app;
   const shell = document.querySelector('.shell');
   const resizer = document.querySelector('.pilot-resizer');
-  const state = { mode: 'ask', ctx: [], history: [], busy: null };
+  const state = { mode: 'ask', ctx: [], history: [], busy: null, chat: null };
+  const CHATS = 'cp.chats';
+  const loadChats = () => { try { return JSON.parse(localStorage.getItem(CHATS)) || []; } catch { return []; } };
+  const saveChats = (c) => { try { localStorage.setItem(CHATS, JSON.stringify(c.slice(0, 100))); } catch { localStorage.setItem(CHATS, JSON.stringify(c.slice(0, 20))); } };
+  const newChat = () => ({ id: Math.random().toString(36).slice(2, 10), title: '', created: Date.now(), updated: Date.now(), log: [] });
+  state.chat = newChat();
+  function logMsg(entry) {
+    const c = state.chat;
+    c.log.push(entry);
+    if (!c.title && entry.role === 'user') c.title = entry.text.replace(/\s+/g, ' ').slice(0, 40);
+    c.updated = Date.now();
+    const all = loadChats().filter((x) => x.id !== c.id);
+    all.unshift(c);
+    saveChats(all);
+  }
 
   el.innerHTML = `
     <div class="pl-head">
       <div class="pl-title">${icon('pilot')}<b>Codepilot</b></div>
       <button class="model-chip" title="モデルを変更"></button>
+      <button class="icon-btn sm" data-pl="history" title="チャット履歴">${icon('history', 16)}</button>
       <button class="icon-btn sm" data-pl="new" title="新しい会話">${icon('plus', 16)}</button>
       <button class="icon-btn sm" data-pl="close" title="閉じる">${icon('close', 16)}</button>
     </div>
     <div class="pl-msgs"></div>
+    <div class="pl-history" hidden></div>
     <div class="pl-compose">
       <div class="seg pl-mode"><button data-mode="ask" class="on">${icon('chat', 14)}質問</button><button data-mode="edit">${icon('wand', 14)}編集</button></div>
       <div class="pl-ctx"></div>
@@ -45,7 +61,7 @@ export function initPilot(app, el) {
   refreshModel();
 
   function emptyState() {
-    if (msgs.children.length) return;
+    if (msgs.children.length && !(msgs.children.length === 1 && msgs.firstElementChild.classList.contains('pl-empty'))) return;
     const hasKey = !!settings.get('groqKey');
     msgs.innerHTML = `<div class="pl-empty">
       <div class="pl-hero">${icon('pilot', 36)}</div>
@@ -56,6 +72,7 @@ export function initPilot(app, el) {
     </div>`;
   }
   emptyState();
+  settings.on((k) => { if (k === 'groqKey' || k === '*') emptyState(); });
 
   // ---- open / close ----
   function open() { el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
@@ -89,7 +106,8 @@ export function initPilot(app, el) {
   el.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-pl="close"]')) close();
-    if (t.closest('[data-pl="new"]')) { state.history = []; msgs.innerHTML = ''; state.ctx = []; renderCtx(); emptyState(); }
+    if (t.closest('[data-pl="new"]')) { resetChat(); hideHistory(); }
+    if (t.closest('[data-pl="history"]')) { histEl.hidden ? showHistory() : hideHistory(); }
     if (t.closest('.model-chip') || t.closest('[data-setup]')) openSettings(app, 'ai');
     const md = t.closest('[data-mode]'); if (md) setMode(md.dataset.mode);
     const att = t.closest('[data-att]'); if (att) addContext({ lang: att.dataset.att, whole: true });
@@ -117,6 +135,7 @@ export function initPilot(app, el) {
     return m;
   }
   function userMsg(text, ctx) {
+    logMsg({ role: 'user', text, ctx: ctx.map((c) => ({ lang: c.lang, whole: c.whole, l1: c.l1, l2: c.l2 })) });
     const chips = ctx.map((c) => `<span class="ctx-chip ${c.lang}">${LABEL[c.lang]} ${c.whole ? '全体' : `${c.l1}–${c.l2}行目`}</span>`).join('');
     addMsg('user', `${chips ? `<div class="msg-ctx">${chips}</div>` : ''}<div class="bubble">${escapeHtml(text).replace(/\n/g, '<br>')}</div>`);
   }
@@ -158,6 +177,7 @@ export function initPilot(app, el) {
       });
       mdEl.innerHTML = renderMarkdown(out);
       state.history.push({ role: 'assistant', content: out });
+      logMsg({ role: 'assistant', text: out });
     } catch (err) {
       if (err.name === 'AbortError') mdEl.innerHTML = renderMarkdown(out) + '<p class="muted">（停止しました）</p>';
       else mdEl.innerHTML = `<div class="err">${escapeHtml(err.message)}</div>`;
@@ -258,6 +278,7 @@ export function initPilot(app, el) {
       cancelAnimationFrame(raf);
       applyLive(true);
       state.history.push({ role: 'user', content: user }, { role: 'assistant', content: out.replace(/```[\s\S]*?```/g, '[コードを反映済み]') });
+      logMsg({ role: 'assistant', text: out, edit: true, files: [...touched] });
       m.querySelector('.el-status').innerHTML = touched.size ? `${icon('check', 15)}<span>${[...touched].map((l) => LABEL[l]).join('・')} を更新しました</span>` : `<span>変更はありませんでした</span>`;
     } catch (err) {
       cancelAnimationFrame(raf);
@@ -328,6 +349,53 @@ export function initPilot(app, el) {
       if (e.target.closest('[data-self]')) { app.trace.jumpTo(it); card.classList.add('self'); }
       if (e.target.closest('[data-ai]')) { card.classList.add('done'); app.trace.fixIssue(it); }
     });
+  }
+
+  // ---- chat history ----
+  const histEl = el.querySelector('.pl-history');
+  function resetChat() { state.history = []; msgs.innerHTML = ''; state.ctx = []; renderCtx(); state.chat = newChat(); emptyState(); }
+  function hideHistory() { histEl.hidden = true; el.querySelector('[data-pl="history"]').classList.remove('on'); }
+  function showHistory() {
+    const chats = loadChats();
+    el.querySelector('[data-pl="history"]').classList.add('on');
+    histEl.hidden = false;
+    const fmt = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    histEl.innerHTML = `<div class="ph-head"><b>${icon('history', 16)}チャット履歴</b><small>${chats.length}</small><button class="icon-btn xs" data-ph="close" title="閉じる">${icon('close', 14)}</button></div>
+      <div class="ph-list">${chats.length ? chats.map((c) => `<div class="ph-item ${c.id === state.chat.id ? 'on' : ''}" data-id="${c.id}">
+        <div><b>${escapeHtml(c.title || '無題の会話')}</b><span>${fmt(c.updated)} ・ ${c.log.length} 件</span></div>
+        <button class="icon-btn xs" data-ph="del" title="削除">${icon('trash', 14)}</button></div>`).join('')
+        : '<p class="ph-empty">まだ会話がありません</p>'}</div>
+      ${chats.length ? `<button class="btn sm ph-clear" data-ph="clear">${icon('trash', 14)}すべて削除</button>` : ''}`;
+  }
+  histEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ph]');
+    const item = e.target.closest('.ph-item');
+    if (b?.dataset.ph === 'close') return hideHistory();
+    if (b?.dataset.ph === 'clear') { if (confirm('チャット履歴をすべて削除しますか？')) { saveChats([]); resetChat(); showHistory(); } return; }
+    if (b?.dataset.ph === 'del' && item) { saveChats(loadChats().filter((c) => c.id !== item.dataset.id)); if (item.dataset.id === state.chat.id) resetChat(); showHistory(); return; }
+    if (item) { const c = loadChats().find((x) => x.id === item.dataset.id); if (c) restoreChat(c); hideHistory(); }
+  });
+  function restoreChat(c) {
+    if (state.busy) state.busy.abort();
+    msgs.innerHTML = ''; state.ctx = []; renderCtx();
+    state.chat = c; state.history = [];
+    for (const m of c.log) {
+      if (m.role === 'user') {
+        const chips = (m.ctx || []).map((x) => `<span class="ctx-chip ${x.lang}">${LABEL[x.lang]} ${x.whole ? '全体' : `${x.l1}–${x.l2}行目`}</span>`).join('');
+        addMsg('user', `${chips ? `<div class="msg-ctx">${chips}</div>` : ''}<div class="bubble">${escapeHtml(m.text).replace(/\n/g, '<br>')}</div>`);
+        state.history.push({ role: 'user', content: m.text });
+      } else if (m.edit) {
+        const narrative = m.text.replace(/```[\s\S]*?(```|$)/g, '\n').trim();
+        addMsg('assistant', `<div class="edit-live"><div class="el-status">${icon('check', 15)}<span>${(m.files || []).map((l) => LABEL[l]).join('・') || '変更なし'}${m.files?.length ? ' を更新しました' : ''}</span></div><div class="md">${renderMarkdown(narrative, { blockActions: false })}</div></div>`);
+        state.history.push({ role: 'assistant', content: m.text.replace(/```[\s\S]*?```/g, '[コードを反映済み]') });
+      } else {
+        const mm = addMsg('assistant', `<div class="md">${renderMarkdown(m.text)}</div>`);
+        wireCodeActions(mm, m.text);
+        state.history.push({ role: 'assistant', content: m.text });
+      }
+    }
+    if (!c.log.length) emptyState();
+    msgs.scrollTop = msgs.scrollHeight;
   }
 
   function note(html) { return addMsg('assistant', `<div class="md">${html}</div>`); }

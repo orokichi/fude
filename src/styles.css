@@ -109,7 +109,7 @@ body.resizing iframe { pointer-events: none; }
 /* ========== topbar ========== */
 .topbar { height: var(--top-h); flex: none; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--fg); font-weight: 700; font-size: 17px; letter-spacing: .02em; }
-.brand img { border-radius: 8px; }
+.brand img { border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
 .title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .pen-title { border: 1px solid transparent; background: transparent; padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 15px; min-width: 120px; width: 100%; max-width: 360px; }
 .pen-title:hover { border-color: var(--line); }
@@ -556,3 +556,22 @@ body.resizing iframe { pointer-events: none; }
 .g-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .g-dots i.on { background: var(--fg); width: 18px; border-radius: 4px; }
 .g-btns { display: flex; gap: 8px; }
+.login-logo { box-shadow: 0 0 0 1px var(--line); }
+/* ---- chat history ---- */
+.pilot { position: relative; }
+.pl-history { position: absolute; inset: 50px 0 0 0; z-index: 5; background: var(--surface); display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow: hidden; }
+.ph-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 6px; }
+.ph-head b { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.ph-head small { color: var(--muted); flex: 1; }
+.ph-list { flex: 1; overflow: auto; display: grid; align-content: start; gap: 4px; }
+.ph-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.ph-item:hover { background: var(--surface-2); }
+.ph-item.on { border-color: var(--line); background: var(--surface-2); }
+.ph-item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ph-item b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-item span { font-size: 11px; color: var(--muted); }
+.ph-item .icon-btn { opacity: 0; }
+.ph-item:hover .icon-btn { opacity: 1; }
+.ph-empty { color: var(--muted); font-size: 13px; text-align: center; margin-top: 40px; }
+.ph-clear { align-self: center; }
+[data-pl="history"].on { background: var(--surface-2); }
