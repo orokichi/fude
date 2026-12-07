@@ -158,6 +158,9 @@ function boot() {
       <span class="sep"></span>
       <button class="icon-btn" data-act="pens" title="マイペン">${icon('folder')}</button>
       <button class="icon-btn" data-act="new" title="新しいペン">${icon('plus')}</button>
+      <button class="icon-btn wco-only" data-act="layout" title="レイアウト切替">${icon('layoutTop')}</button>
+      <button class="icon-btn wco-only" data-act="console" title="コンソール表示切替">${icon('terminal')}</button>
+      <button class="icon-btn wco-only" data-act="format" title="整形">${icon('format')}</button>
       <button class="icon-btn" data-act="theme" title="テーマ切替"></button>
       <button class="icon-btn" data-act="settings" title="設定 (Ctrl+,)">${icon('settings')}</button>
       <button class="user-btn" data-act="user" title="@${escapeHtml(app.user?.login || '')}"><img src="${escapeHtml(app.user?.avatar || '/icon.svg')}" alt="" width="28" height="28"></button>
@@ -561,7 +564,16 @@ function wireTopbar() {
     if (a === 'settings') openSettings(app);
     if (a === 'pilot') app.pilot.toggle();
     if (a === 'trace') app.trace.start();
+    if (a === 'layout') { const o = ['top', 'left', 'right']; const n = o[(o.indexOf(settings.get('layout')) + 1) % 3]; settings.set('layout', n); b.innerHTML = icon({ top: 'layoutTop', left: 'layoutLeft', right: 'layoutRight' }[n]); }
+    if (a === 'console') settings.set('showConsole', !settings.get('showConsole'));
+    if (a === 'format') formatEditor(app.lastFocused || app.activeTab || 'html');
   });
+  // PWA のタイトルバー統合（Window Controls Overlay）
+  const wco = navigator.windowControlsOverlay;
+  if (wco) {
+    const upd = () => document.documentElement.classList.toggle('wco', wco.visible);
+    wco.addEventListener('geometrychange', upd); upd();
+  }
 }
 
 function setFocus(lang) {
@@ -589,16 +601,64 @@ function globalKeys(e) {
   if (mod && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); app.pilot.toggle(); }
 }
 
+// ---- dynamic color: tonal palette from a seed (OKLCH) ----
+const DYN_VARS = ['--accent', '--on-accent', '--bg', '--surface', '--surface-2', '--surface-3', '--line', '--muted', '--ed-bg', '--ed-active'];
+function hexToOklch(hex) {
+  const n = parseInt(hex.replace('#', '').replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3'), 16);
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const r = lin(n >> 16 & 255), g = lin(n >> 8 & 255), b = lin(n & 255);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s2 = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s2;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s2;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s2;
+  return { L, C: Math.hypot(A, B), H: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
+}
+function systemAccent() {
+  try {
+    if (!CSS.supports('color', 'AccentColor')) return null;
+    const p = document.createElement('i'); p.style.color = 'AccentColor'; document.body.append(p);
+    const c = getComputedStyle(p).color; p.remove();
+    const m = c.match(/\d+(\.\d+)?/g); if (!m) return null;
+    return '#' + m.slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
+}
+function seedColor() {
+  const mode = settings.get('dynamicColor');
+  if (mode === 'off') return null;
+  if (mode === 'system') return systemAccent() || (settings.get('accent') !== 'mono' ? settings.get('accent') : null);
+  const ac = settings.get('accent');
+  return ac && ac !== 'mono' ? ac : null;
+}
 function applyTheme() {
   const t = settings.get('theme');
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const st = document.documentElement.style;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.motion = settings.get('motion');
+  DYN_VARS.forEach((v) => st.removeProperty(v));
   const ac = settings.get('accent');
-  if (ac && ac !== 'mono') { document.documentElement.style.setProperty('--accent', ac); document.documentElement.style.setProperty('--on-accent', '#fff'); }
-  else { document.documentElement.style.removeProperty('--accent'); document.documentElement.style.removeProperty('--on-accent'); }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+  const seed = seedColor();
+  let bar = dark ? '#141414' : '#ffffff';
+  if (seed) {
+    const { C, H } = hexToOklch(seed);
+    const c = Math.min(C, 0.22);
+    const o = (L, k) => `oklch(${L} ${(c * k).toFixed(4)} ${H.toFixed(1)})`;
+    const pal = dark
+      ? { '--accent': o(0.80, 0.75), '--on-accent': o(0.22, 0.6), '--bg': o(0.15, 0.10), '--surface': o(0.19, 0.12), '--surface-2': o(0.17, 0.10), '--surface-3': o(0.26, 0.16), '--line': o(0.30, 0.14), '--muted': o(0.70, 0.12), '--ed-bg': o(0.17, 0.10), '--ed-active': o(0.22, 0.14) }
+      : { '--accent': o(0.50, 1), '--on-accent': '#ffffff', '--bg': o(0.955, 0.10), '--surface': o(0.99, 0.03), '--surface-2': o(0.972, 0.06), '--surface-3': o(0.925, 0.12), '--line': o(0.90, 0.10), '--muted': o(0.50, 0.15), '--ed-bg': o(0.995, 0.02), '--ed-active': o(0.965, 0.08) };
+    Object.entries(pal).forEach(([k, v]) => st.setProperty(k, v));
+  } else if (ac && ac !== 'mono') { st.setProperty('--accent', ac); st.setProperty('--on-accent', '#fff'); }
+  // タイトルバー（PWA）の色を画面と合わせる
+  requestAnimationFrame(() => {
+    const top = document.querySelector('.topbar');
+    if (top) bar = getComputedStyle(top).backgroundColor;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
+  });
   updateThemeButton();
 }
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => settings.get('theme') === 'auto' && applyTheme());
 function updateThemeButton() {
   const b = root.querySelector('[data-act="theme"]');
   if (b) b.innerHTML = icon({ light: 'sun', dark: 'moon', auto: 'auto' }[settings.get('theme')]);
@@ -606,7 +666,7 @@ function updateThemeButton() {
 
 const EDITOR_KEYS = ['keymap', 'lineNumbers', 'activeLine', 'lineWrap', 'folding', 'showWhitespace', 'indentGuides', 'tabSize', 'useTabs', 'closeBrackets', 'autocomplete', 'emmet', 'cursorBlink'];
 function onSettingChange(k) {
-  if (k === '*' || k === 'theme' || k === 'accent') applyTheme();
+  if (k === '*' || ['theme', 'accent', 'dynamicColor', 'motion'].includes(k)) applyTheme();
   if (k === '*' || ['fontFamily', 'fontSize', 'lineHeight', 'ligatures', 'editorTheme'].includes(k)) { applyEditorCssVars(); Object.values(app.editors).forEach((v) => v.requestMeasure()); }
   if (k === '*' || EDITOR_KEYS.includes(k)) { Object.values(app.editors).forEach((v) => v.reconfigure()); app.trace?.reconfigure(); }
   if (k === '*' || ['layout', 'editorArrange', 'uiDensity', 'showConsole'].includes(k)) applyLayout();

@@ -15,6 +15,8 @@ export const SCHEMA = [
   { key: 'accent', section: 'appearance', label: 'アクセントカラー', desc: 'ボタンや選択色に使われる色', type: 'swatch', options: ['mono', '#2563eb', '#0d9488', '#16a34a', '#ea580c', '#e11d48', '#6d4cf6', '#475569'], default: 'mono' },
   { key: 'editorTheme', section: 'appearance', label: 'エディターの配色', desc: 'シンタックスハイライトの色テーマ', type: 'select', options: [['mono', 'モノクロ（標準）'], ['fude', 'カラー'], ['midnight', 'Midnight'], ['forest', 'Forest'], ['paper', 'Paper'], ['contrast', 'ハイコントラスト']], default: 'mono' },
   { key: 'uiDensity', section: 'appearance', label: 'UIの密度', desc: 'ヘッダーやパネルの余白', type: 'segment', options: [['compact', 'コンパクト'], ['normal', '標準'], ['comfy', 'ゆったり']], default: 'normal' },
+  { key: 'dynamicColor', section: 'appearance', label: 'ダイナミックカラー', desc: 'アクセントやシステムの色から、画面全体の配色を自動で作ります（モノクロのアクセントなら白黒のまま）', type: 'segment', options: [['accent', 'アクセントから'], ['system', 'システムの色'], ['off', 'オフ']], default: 'accent' },
+  { key: 'motion', section: 'appearance', label: '動き（Expressive モーション）', desc: 'ボタンの形の変化やバネのようなアニメーション', type: 'segment', options: [['full', 'たっぷり'], ['subtle', '控えめ'], ['off', 'オフ']], default: 'full' },
   { key: 'layout', section: 'appearance', label: 'レイアウト', desc: 'エディターとプレビューの配置', type: 'segment', options: [['top', '上にエディター'], ['left', '左にエディター'], ['right', '右にエディター']], default: 'top' },
   { key: 'editorArrange', section: 'appearance', label: 'エディターの並べ方', desc: '3つを並べるか、タブで切り替えるか', type: 'segment', options: [['columns', '並べる'], ['tabs', 'タブ']], default: 'columns' },
   // editor
@@ -44,7 +46,7 @@ export const SCHEMA = [
   { key: 'previewBg', section: 'preview', label: 'プレビューの背景', type: 'segment', options: [['white', '白'], ['checker', 'チェッカー'], ['theme', 'テーマ色']], default: 'white' },
   // ai
   { key: 'groqKey', section: 'ai', label: 'Groq Console API キー', desc: 'console.groq.com/keys で発行。このブラウザ内だけに保存されます', type: 'secret', default: '' },
-  { key: 'geminiKey', section: 'ai', label: 'Gemini API キー', desc: 'aistudio.google.com/apikey で発行。このブラウザ内だけに保存されます', type: 'secret', default: '' },
+  { key: 'geminiKey', section: 'ai', label: 'Gemini API キー', desc: 'aistudio.google.com/apikey で発行（「AQ.」で始まるキー）。このブラウザ内だけに保存されます', type: 'secret', default: '' },
   { key: 'model', section: 'ai', label: 'AI モデル', type: 'model', default: 'openai/gpt-oss-120b' },
   { key: 'reasoning', section: 'ai', label: '推論の深さ', desc: 'GPT OSS などの推論モデルで使われます', type: 'segment', options: [['low', '速い'], ['medium', '標準'], ['high', 'じっくり']], default: 'low' },
   { key: 'temperature', section: 'ai', label: '創造性（temperature）', type: 'range', min: 0, max: 1.5, step: 0.1, unit: '', default: 0.4 },

@@ -42,7 +42,7 @@ const NON_CHAT = /(whisper|orpheus|tts|guard-2|prompt-guard|playai|distil)/i;
 export const providerOf = (id) => (/^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
 export const PROVIDERS = {
   groq: { label: 'Groq', key: 'groqKey', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
-  gemini: { label: 'Gemini', key: 'geminiKey', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey' },
+  gemini: { label: 'Gemini', key: 'geminiKey', base: 'https://generativelanguage.googleapis.com/v1beta', keyUrl: 'https://aistudio.google.com/apikey' },
 };
 /** Is there a key for the provider of the given (or current) model? */
 export function hasKey(model) { return !!settings.get(PROVIDERS[providerOf(model || settings.get('model'))].key); }
@@ -65,11 +65,23 @@ export function modelList() {
   return list;
 }
 
+/** Gemini keys: new "AQ." auth keys and legacy "AIza" keys. Both go in x-goog-api-key on the native API
+ *  (AQ. keys fail with Bearer on the OpenAI-compatible endpoint). */
+export function geminiKeyKind(key) {
+  key = (key || '').trim();
+  if (!key) return '';
+  if (/^AQ\.[\w-]{20,}$/.test(key)) return 'AQ';
+  if (/^AIza[\w-]{30,}$/.test(key)) return 'AIza';
+  return 'unknown';
+}
+
 async function groqFetch(path, init, provider = 'groq') {
   const P = PROVIDERS[provider];
-  const key = settings.get(P.key);
+  const key = (settings.get(P.key) || '').trim();
   if (!key) throw new Error(`${P.label} API キーが未設定です。設定 → AI・Codepilot から登録してください。`);
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
+  const headers = provider === 'gemini'
+    ? { 'Content-Type': 'application/json', 'x-goog-api-key': key }
+    : { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
   const direct = () => fetch(P.base + path, { ...init, headers });
   const proxy = () => fetch(`/api/groq?provider=${provider}&path=` + encodeURIComponent(path), { ...init, headers: { ...headers, 'x-groq-key': key } });
   let res;
@@ -80,7 +92,7 @@ async function groqFetch(path, init, provider = 'groq') {
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try { const j = await res.json(); msg = j.error?.message || msg; } catch {}
-    if (res.status === 401) msg = 'API キーが正しくありません（401）';
+    if (res.status === 401 || res.status === 403 || /API key not valid|ACCESS_TOKEN_TYPE/i.test(msg)) msg = provider === 'gemini' ? 'Gemini API キーが使えません。AQ. で始まるキーを AI Studio からそのままコピーしてください（' + res.status + '）' : 'API キーが正しくありません（401）';
     if (res.status === 429) msg = 'レート制限に達しました。少し待ってから試してください（429）';
     throw new Error(msg);
   }
@@ -88,9 +100,55 @@ async function groqFetch(path, init, provider = 'groq') {
 }
 
 export async function testGemini() {
-  const res = await groqFetch('/models', { method: 'GET' }, 'gemini');
+  const res = await groqFetch('/models?pageSize=200', { method: 'GET' }, 'gemini');
   const j = await res.json();
-  return (j.data || []).map((m) => m.id.replace(/^models\//, '')).filter((id) => id.startsWith('gemini'));
+  return (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map((m) => m.name.replace(/^models\//, '')).filter((id) => id.startsWith('gemini'));
+}
+
+/** Gemini native streaming (works with AQ. keys). Same callbacks as streamChat. */
+async function streamGemini(messages, { onDelta, onThinking, signal, model, temperature, json }) {
+  const sys = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const contents = [];
+  for (const m of messages) {
+    if (m.role === 'system') continue;
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts.push({ text: m.content });
+    else contents.push({ role, parts: [{ text: m.content }] });
+  }
+  const level = settings.get('reasoning');
+  const generationConfig = { temperature: temperature ?? settings.get('temperature'), maxOutputTokens: 32768 };
+  if (!/flash-lite|2\.5/.test(model)) generationConfig.thinkingConfig = { thinkingLevel: level, includeThoughts: true };
+  if (json) generationConfig.responseMimeType = 'application/json';
+  const body = { contents, generationConfig };
+  if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+  const res = await groqFetch(`/models/${model}:streamGenerateContent?alt=sse`, { method: 'POST', body: JSON.stringify(body), signal }, 'gemini');
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', text = '', thinking = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines) {
+      const l = line.trim();
+      if (!l.startsWith('data:')) continue;
+      let j; try { j = JSON.parse(l.slice(5).trim()); } catch { continue; }
+      if (j.error) throw new Error(j.error.message);
+      for (const part of j.candidates?.[0]?.content?.parts || []) {
+        if (!part.text) continue;
+        if (part.thought) { if (!thinking) { thinking = true; onThinking?.(true); } continue; }
+        if (thinking) { thinking = false; onThinking?.(false); }
+        text += part.text;
+        onDelta?.(text, part.text);
+      }
+    }
+  }
+  if (thinking) onThinking?.(false);
+  return text;
 }
 
 export async function refreshModels() {
@@ -107,15 +165,10 @@ export async function refreshModels() {
 export async function streamChat(messages, { onDelta, onThinking, signal, model, temperature, json } = {}) {
   model = model || settings.get('model');
   const provider = providerOf(model);
-  const body = { model, messages, stream: true, temperature: temperature ?? settings.get('temperature') };
-  if (provider === 'gemini') {
-    body.max_tokens = 32768;
-    body.reasoning_effort = settings.get('reasoning');
-  } else {
-    body.max_completion_tokens = 16384;
-    if (/gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
-    if (/qwen3/.test(model)) body.reasoning_format = 'parsed';
-  }
+  if (provider === 'gemini') return streamGemini(messages, { onDelta, onThinking, signal, model, temperature, json });
+  const body = { model, messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_completion_tokens: 16384 };
+  if (/gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
+  if (/qwen3/.test(model)) body.reasoning_format = 'parsed';
   if (json) body.response_format = { type: 'json_object' };
   const res = await groqFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body), signal }, provider);
   const reader = res.body.getReader();

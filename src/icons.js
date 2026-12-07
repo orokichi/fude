@@ -54,3 +54,14 @@ const P = {
 export function icon(name, size = 18) {
   return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 }
+
+// Brand marks. Gemini = official 4-point sparkle with its blue gradient.
+let gid = 0;
+export function brandIcon(provider, size = 16) {
+  if (provider === 'gemini') {
+    const id = 'gem' + (++gid);
+    return `<svg class="ico brand-ico gemini-ico" width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="Gemini" role="img"><defs><linearGradient id="${id}" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1C7DFF"/><stop offset=".52" stop-color="#1C69FF"/><stop offset="1" stop-color="#F0DCD6"/></linearGradient></defs><path fill="url(#${id})" d="M12 24A14.3 14.3 0 0 0 0 12 14.3 14.3 0 0 0 12 0a14.3 14.3 0 0 0 12 12 14.3 14.3 0 0 0-12 12"/></svg>`;
+  }
+  // Groq: monochrome "g" mark
+  return `<svg class="ico brand-ico groq-ico" width="${size}" height="${size}" viewBox="0 0 24 24" aria-label="Groq" role="img"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12.1 6.4a4.6 4.6 0 1 0 0 9.2h1.7v-2.3h-1.7a2.3 2.3 0 1 1 2.3-2.3v4.2a2.3 2.3 0 0 1-3.9 1.6l-1.6 1.6A4.6 4.6 0 0 0 16.7 15v-4a4.6 4.6 0 0 0-4.6-4.6z" fill="var(--surface, #fff)"/></svg>`;
+}

@@ -1,6 +1,7 @@
 import { SCHEMA, SECTIONS, settings } from './settings.js';
-import { modelList, refreshModels, testGemini, prettyName, PROVIDERS, providerOf } from './ai.js';
+import { modelList, refreshModels, testGemini, prettyName, PROVIDERS, providerOf, geminiKeyKind } from './ai.js';
 import { escapeHtml } from './preview.js';
+import { brandIcon } from './icons.js';
 
 export function openSettings(app, startSection = 'appearance') {
   const { icon } = app;
@@ -31,12 +32,13 @@ export function openSettings(app, startSection = 'appearance') {
       const prov = s.key === 'geminiKey' ? 'gemini' : 'groq';
       const url = PROVIDERS[prov].keyUrl;
       ctl = `<div class="secret">
-        <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="${prov === 'gemini' ? 'AIza...' : 'gsk_...'}" autocomplete="off" spellcheck="false">
+        <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="${prov === 'gemini' ? 'AQ.Ab...' : 'gsk_...'}" autocomplete="off" spellcheck="false">
         <button class="btn sm" data-test="${prov}">${icon('key', 15)}接続テスト</button>
-      </div><div class="secret-status muted" data-status="${prov}">${v ? '保存済み' : `<a href="${url}" target="_blank" rel="noopener">${url.replace('https://', '')}</a> で無料で発行できます`}</div>`;
+      </div><div class="secret-status muted" data-status="${prov}">${v ? (prov === 'gemini' ? geminiKeyNote(v) : '保存済み') : `<a href="${url}" target="_blank" rel="noopener">${url.replace('https://', '')}</a> で無料で発行できます`}</div>`;
     }
     if (s.type === 'model') return `<div class="set-row col" data-row="${s.key}"><div class="set-label"><b>${s.label}</b><span>Codepilot と Trace Mode で使うモデル。キーを設定すると、あなたのアカウントで使えるモデルを自動で確認します</span></div>${modelPicker()}</div>`;
-    return `<div class="set-row ${s.type === 'secret' ? 'col' : ''}" data-row="${s.key}"><div class="set-label"><b>${s.label}</b>${s.desc ? `<span>${s.desc}</span>` : ''}</div><div class="set-ctl">${ctl}</div></div>`;
+    const lead = s.type === 'secret' ? brandIcon(s.key === 'geminiKey' ? 'gemini' : 'groq', 18) : '';
+    return `<div class="set-row ${s.type === 'secret' ? 'col' : ''}" data-row="${s.key}"><div class="set-label"><b class="${lead ? 'with-brand' : ''}">${lead}${s.label}</b>${s.desc ? `<span>${s.desc}</span>` : ''}</div><div class="set-ctl">${ctl}</div></div>`;
   }
 
   function modelPicker() {
@@ -46,7 +48,7 @@ export function openSettings(app, startSection = 'appearance') {
     return `<div class="model-grid">${list.map((m) => `
       <button class="model-card ${m.id === cur ? 'on' : ''} ${m.available === false ? 'na' : ''}" data-model="${m.id}">
         <span class="mc-top"><b>${escapeHtml(m.name)}</b>${m.id === cur ? `<i class="mc-check">${icon('check', 14)}</i>` : ''}</span>
-        <span class="mc-vendor">${escapeHtml(m.vendor)}${m.speed ? ` ・ 約${m.speed} tok/s` : ''}</span>
+        <span class="mc-vendor">${brandIcon(m.provider, 13)}${escapeHtml(m.vendor)}${m.speed ? ` ・ 約${m.speed} tok/s` : ''}</span>
         <span class="mc-note">${escapeHtml(m.note || '')}</span>
         <span class="mc-tags">${(m.tags || []).map((t) => `<em>${t}</em>`).join('')}${m.available === false ? '<em class="warn">このキーでは利用不可</em>' : m.available ? '<em class="ok">利用可</em>' : ''}</span>
         <code>${escapeHtml(m.id)}</code>
@@ -115,7 +117,17 @@ export function openSettings(app, startSection = 'appearance') {
     else if (inp.type === 'range') { settings.set(s.key, Number(inp.value)); inp.nextElementSibling.textContent = fmt(inp.value, s); }
     else if (inp.type === 'color') settings.set(s.key, inp.value);
     else if (inp.tagName === 'SELECT') settings.set(s.key, inp.value);
-    else if (s.type === 'secret') { settings.set(s.key, inp.value.trim()); if (s.key === 'groqKey') localStorage.removeItem('fude.liveModels'); }
+    else if (s.type === 'secret') {
+      const val = inp.value.trim();
+      // Gemini の AQ./AIza キーを Groq 欄に貼った場合は Gemini 欄へ移す
+      if (s.key === 'groqKey' && geminiKeyKind(val) && geminiKeyKind(val) !== 'unknown') {
+        settings.set('groqKey', ''); settings.set('geminiKey', val); inp.value = '';
+        app.toast('Gemini のキーなので Gemini 欄に入れました'); render(); testKey(false, 'gemini'); return;
+      }
+      settings.set(s.key, val);
+      if (s.key === 'groqKey') localStorage.removeItem('fude.liveModels');
+      if (s.key === 'geminiKey') { const st = body.querySelector('[data-status="gemini"]'); if (st) st.innerHTML = val ? geminiKeyNote(val) : ''; }
+    }
   });
   body.addEventListener('change', async (e) => {
     if (e.target.matches('input[data-data="import"]')) {
@@ -155,6 +167,13 @@ export function openSettings(app, startSection = 'appearance') {
     }
   }
 
+  function geminiKeyNote(v) {
+    const k = geminiKeyKind(v);
+    if (k === 'AQ') return '保存済み（AQ. 認証キー）';
+    if (k === 'AIza') return '保存済み（旧形式 AIza キー。今後は AQ. キー推奨）';
+    return '<span class="err-dot"></span> 形式が違うようです。AI Studio のキーは「AQ.」で始まります';
+  }
+
   async function testGeminiKey() {
     const st = body.querySelector('[data-status="gemini"]');
     if (st) st.innerHTML = '<span class="spinner"></span> 確認中…';
@@ -164,7 +183,7 @@ export function openSettings(app, startSection = 'appearance') {
       if (providerOf(settings.get('model')) === 'groq' && !settings.get('groqKey')) settings.set('model', 'gemini-4-neon');
       section = 'ai'; render();
       const st2 = body.querySelector('[data-status="gemini"]');
-      if (st2) st2.innerHTML = `<span class="ok-dot"></span> 接続できました${ids.length ? `（${ids.length} モデル）` : ''}`;
+      if (st2) st2.innerHTML = `<span class="ok-dot"></span> 接続できました（${geminiKeyKind(settings.get('geminiKey')) === 'AQ' ? 'AQ. 認証キー' : 'キー'}${ids.length ? ` ・ ${ids.length} モデル` : ''}）`;
     } catch (err) {
       const st2 = body.querySelector('[data-status="gemini"]');
       if (st2) st2.innerHTML = `<span class="err-dot"></span> ${escapeHtml(err.message)}`;

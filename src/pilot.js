@@ -1,4 +1,5 @@
-import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage } from './ai.js';
+import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage, providerOf } from './ai.js';
+import { brandIcon } from './icons.js';
 import { renderMarkdown } from './md.js';
 import { escapeHtml } from './preview.js';
 import { openSettings } from './settings-ui.js';
@@ -57,7 +58,7 @@ export function initPilot(app, el) {
   const sendBtn = el.querySelector('.send-btn');
   const ctxEl = el.querySelector('.pl-ctx');
 
-  function refreshModel() { el.querySelector('.model-chip').innerHTML = `${icon('model', 14)}${escapeHtml(prettyName(settings.get('model')))}`; }
+  function refreshModel() { el.querySelector('.model-chip').innerHTML = `${brandIcon(providerOf(settings.get('model')), 14)}${escapeHtml(prettyName(settings.get('model')))}`; }
   refreshModel();
 
   function emptyState() {

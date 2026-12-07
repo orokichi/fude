@@ -583,3 +583,113 @@ body.resizing iframe { pointer-events: none; }
 .stage.focus .editors { border-radius: var(--radius); }
 .stage.focus .pane-head [data-pa="focus"] { background: var(--surface-3); }
 [data-act="preview"].on { background: var(--surface-2); }
+
+/* =====================================================================
+   Material 3 Expressive layer — same layout, dynamic shapes & spring motion
+   ===================================================================== */
+:root {
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067, 1.088 25%, 1.083, 1.067 30.5%, 1.009 38.2%, .991 42.9%, .983 47.3%, 1.003 60.2%, 1);
+  --spring-soft: cubic-bezier(.2, 1.4, .4, 1);
+  --emph: cubic-bezier(.2, 0, 0, 1);
+  --dur-s: .18s; --dur-m: .38s; --dur-l: .55s;
+  --shape-full: 999px; --shape-l: 20px; --shape-m: 14px; --shape-s: 10px;
+  --radius: 18px;
+}
+[data-motion='subtle'] { --spring: var(--emph); --spring-soft: var(--emph); --dur-m: .22s; --dur-l: .3s; }
+[data-motion='off'] *, [data-motion='off'] *::before, [data-motion='off'] *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :root { --spring: var(--emph); --spring-soft: var(--emph); } }
+
+/* state layer: hover / pressed tint using the content color */
+.btn, .icon-btn, .seg button, .model-card, .user-btn, .model-chip { position: relative; isolation: isolate; }
+.btn::before, .icon-btn::before, .seg button::before, .model-chip::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; z-index: -1;
+  transition: opacity var(--dur-s) linear;
+}
+.btn:hover::before, .icon-btn:hover::before, .seg button:hover::before, .model-chip:hover::before { opacity: .08; }
+.btn:active::before, .icon-btn:active::before, .seg button:active::before, .model-chip:active::before { opacity: .14; }
+
+/* buttons: pill → squircle shape morph + springy press */
+.btn {
+  border-radius: var(--shape-full); padding: 0 16px; height: 36px; font-weight: 600; letter-spacing: .01em;
+  transition: border-radius var(--dur-m) var(--spring), transform var(--dur-m) var(--spring), padding var(--dur-m) var(--spring), background-color var(--dur-s), border-color var(--dur-s), color var(--dur-s);
+}
+.btn:hover { border-radius: var(--shape-m); background: var(--surface); }
+.btn:active { transform: scale(.94); border-radius: var(--shape-s); }
+.btn.primary { box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.btn.primary:hover { filter: none; border-radius: var(--shape-m); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.btn.sm { height: 32px; padding: 0 12px; border-radius: var(--shape-full); }
+.btn.sm:hover { border-radius: var(--shape-s); }
+.btn.ghost-btn:hover { background: var(--accent-soft); }
+.icon-btn {
+  border-radius: var(--shape-full);
+  transition: border-radius var(--dur-m) var(--spring), transform var(--dur-m) var(--spring), color var(--dur-s);
+}
+.icon-btn:hover { border-radius: var(--shape-s); background: transparent; }
+.icon-btn:active { transform: scale(.88); border-radius: 8px; }
+.icon-btn .ico { transition: transform var(--dur-l) var(--spring); }
+.icon-btn:hover .ico { transform: scale(1.08); }
+.icon-btn[data-act='settings']:hover .ico { transform: rotate(60deg); }
+.icon-btn[data-act='theme']:active .ico { transform: rotate(-90deg) scale(.9); }
+.icon-btn.sm, .icon-btn.xs { border-radius: var(--shape-full); }
+
+/* connected button group: the selected one grows into a pill */
+.seg { border-radius: var(--shape-full); padding: 4px; gap: 3px; }
+.seg button { border-radius: var(--shape-full); transition: border-radius var(--dur-m) var(--spring), padding var(--dur-m) var(--spring), background-color var(--dur-s), color var(--dur-s), transform var(--dur-m) var(--spring); }
+.seg button:active { transform: scale(.92); }
+.seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; padding-inline: 14px; }
+.seg button:not(.on):hover { border-radius: 9px; }
+
+/* fields */
+.pen-title { border-radius: var(--shape-full); transition: border-radius var(--dur-m) var(--spring), background-color var(--dur-s), border-color var(--dur-s); }
+.pen-title:focus { border-radius: var(--shape-s); }
+.secret input, .set-search { border-radius: var(--shape-full); transition: border-radius var(--dur-m) var(--spring); }
+.secret input:focus { border-radius: var(--shape-s); }
+
+/* cards */
+.model-card { border-radius: var(--shape-l); transition: border-radius var(--dur-m) var(--spring), transform var(--dur-m) var(--spring), background-color var(--dur-s), border-color var(--dur-s), box-shadow var(--dur-s); }
+.model-card:hover { transform: translateY(-2px); border-radius: var(--shape-m); }
+.model-card:active { transform: scale(.97); }
+.model-card.on { border-radius: 26px; }
+.mc-vendor { display: inline-flex; align-items: center; gap: 5px; }
+.brand-ico { flex: none; }
+.groq-ico { color: var(--fg); }
+.set-label b.with-brand { display: inline-flex; align-items: center; gap: 8px; }
+.model-chip { display: inline-flex; align-items: center; gap: 6px; }
+.gemini-ico { filter: drop-shadow(0 0 3px rgb(28 105 255 / .25)); }
+.model-chip:hover .gemini-ico, .model-card:hover .gemini-ico { animation: gemTwinkle .9s var(--spring); }
+@keyframes gemTwinkle { 40% { transform: rotate(45deg) scale(1.2); } }
+
+/* surfaces get springy entrances */
+.pilot { animation: plIn var(--dur-l) var(--spring); }
+@keyframes plIn { from { transform: translateX(-24px); opacity: 0; } }
+.modal { border-radius: 28px; transform: translateY(16px) scale(.94); transition: transform var(--dur-l) var(--spring), opacity .2s linear; }
+.toast { animation: tsIn var(--dur-l) var(--spring); }
+@keyframes tsIn { from { transform: translateY(18px) scale(.9); opacity: 0; } }
+.saved-dot { transition: background-color var(--dur-s), transform var(--dur-m) var(--spring); }
+.saved-dot.dirty { transform: scale(1.35); }
+.user-btn img { border-radius: 50%; transition: border-radius var(--dur-m) var(--spring), transform var(--dur-m) var(--spring); }
+.user-btn:hover img { border-radius: 10px; }
+.user-btn:active img { transform: scale(.9); }
+
+/* =====================================================================
+   PWA: title bar integration (Window Controls Overlay)
+   ===================================================================== */
+.wco-only { display: none !important; }
+.wco .wco-only { display: inline-grid !important; }
+.wco .topbar {
+  height: max(env(titlebar-area-height, 40px), 36px);
+  padding-left: calc(env(titlebar-area-x, 0px) + 10px);
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px);
+  gap: 8px; -webkit-app-region: drag; app-region: drag; user-select: none;
+}
+.wco .topbar :is(button, input, a, select) { -webkit-app-region: no-drag; app-region: no-drag; }
+.wco .topbar .brand { font-size: 14px; gap: 6px; }
+.wco .topbar .brand img { width: 20px; height: 20px; border-radius: 6px; }
+.wco .topbar .pen-title { padding: 3px 10px; font-size: 13px; }
+.wco .topbar .btn { height: 28px; padding: 0 11px; font-size: 12.5px; }
+.wco .topbar .icon-btn { width: 28px; height: 28px; }
+.wco .topbar .icon-btn .ico, .wco .topbar .btn .ico { width: 16px; height: 16px; }
+.wco .topbar .user-btn img { width: 22px; height: 22px; }
+.wco .topbar .sep { height: 16px; margin: 0 3px; }
+.wco .top-actions { gap: 2px; }
+@media (max-width: 1100px) { .wco .top-actions .btn span { display: none; } .wco .top-actions .btn { padding: 0 8px; } }

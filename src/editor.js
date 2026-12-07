@@ -15,8 +15,15 @@ import { tags as t } from '@lezer/highlight';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
-import { vim } from '@replit/codemirror-vim';
-import { abbreviationTracker, expandAbbreviation } from '@emmetio/codemirror6-plugin';
+// 軽量化: Vim と Emmet は使うときだけ読み込む
+const lazy = { vim: null, emmet: null };
+const views = new Set();
+function need(name) {
+  if (lazy[name] !== null) return;
+  lazy[name] = false; // loading
+  const p = name === 'vim' ? import('@replit/codemirror-vim') : import('@emmetio/codemirror6-plugin');
+  p.then((m) => { lazy[name] = m; views.forEach((v) => v.reconfigure()); }).catch(() => { lazy[name] = null; });
+}
 import { settings } from './settings.js';
 
 const highlight = HighlightStyle.define([
@@ -114,7 +121,7 @@ const EMMET_SYNTAX = { html: 'html', css: 'css' };
 function configured(lang, ro) {
   const s = settings.all();
   const ext = [];
-  if (s.keymap === 'vim' && !ro) ext.push(vim());
+  if (s.keymap === 'vim' && !ro) { if (lazy.vim) ext.push(lazy.vim.vim()); else need('vim'); }
   if (s.lineNumbers) ext.push(lineNumbers(), highlightActiveLineGutter());
   if (s.activeLine && !ro) ext.push(highlightActiveLine());
   if (s.lineWrap) ext.push(EditorView.lineWrapping);
@@ -124,7 +131,7 @@ function configured(lang, ro) {
   ext.push(EditorState.tabSize.of(Number(s.tabSize)), indentUnit.of(s.useTabs ? '\t' : ' '.repeat(Number(s.tabSize))));
   if (s.closeBrackets && !ro) ext.push(closeBrackets(), keymap.of(closeBracketsKeymap));
   if (s.autocomplete && !ro) ext.push(extraCompletions[lang], autocompletion({ icons: true, activateOnTyping: true, maxRenderedOptions: 40 }), Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }, ...completionKeymap])));
-  if (s.emmet && EMMET_SYNTAX[lang] && !ro) ext.push(abbreviationTracker({ syntax: EMMET_SYNTAX[lang] }), keymap.of([{ key: 'Tab', run: expandAbbreviation }]));
+  if (s.emmet && EMMET_SYNTAX[lang] && !ro) { if (lazy.emmet) ext.push(lazy.emmet.abbreviationTracker({ syntax: EMMET_SYNTAX[lang] }), keymap.of([{ key: 'Tab', run: lazy.emmet.expandAbbreviation }])); else need('emmet'); }
   ext.push(drawSelection({ cursorBlinkRate: Number(s.cursorBlink) }));
   return ext;
 }
@@ -150,6 +157,8 @@ export function createEditor(parent, { lang, doc = '', onChange, onSelection, re
   });
   const view = new EditorView({ state, parent });
   view.fudeLang = lang;
+  views.add(view);
+  const destroy = view.destroy.bind(view); view.destroy = () => { views.delete(view); destroy(); };
   view.reconfigure = () => view.dispatch({ effects: conf.reconfigure(configured(lang, readOnly)) });
   view.setDoc = (text, userEvent = 'set') => {
     const cur = view.state.doc.toString();
