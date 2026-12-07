@@ -10,7 +10,7 @@ export default async function handler(req) {
   if (!/^\/(chat\/completions|models)$/.test(path)) return new Response('bad path', { status: 400 });
   const key = req.headers.get('x-groq-key');
   if (!key) return new Response(JSON.stringify({ error: { message: 'missing key' } }), { status: 401 });
-  const upstream = await fetch('https://api.groq.com/openai/v1' + path, {
+  const upstream = await fetch((url.searchParams.get('provider') === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai' : 'https://api.groq.com/openai/v1') + path, {
     method: req.method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: req.method === 'POST' ? await req.text() : undefined,

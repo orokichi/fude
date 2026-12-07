@@ -1,5 +1,5 @@
 import { SCHEMA, SECTIONS, settings } from './settings.js';
-import { modelList, refreshModels, prettyName } from './ai.js';
+import { modelList, refreshModels, testGemini, prettyName, PROVIDERS, providerOf } from './ai.js';
 import { escapeHtml } from './preview.js';
 
 export function openSettings(app, startSection = 'appearance') {
@@ -27,10 +27,14 @@ export function openSettings(app, startSection = 'appearance') {
     if (s.type === 'select') ctl = `<select data-k="${s.key}">${s.options.map(([val, lab]) => `<option value="${val}" ${v === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>`;
     if (s.type === 'range') ctl = `<div class="range"><input type="range" data-k="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${v}"><output>${fmt(v, s)}</output></div>`;
     if (s.type === 'swatch') ctl = `<div class="swatches">${s.options.map((c) => `<button data-k="${s.key}" data-v="${c}" class="${v === c ? 'on' : ''} ${c === 'mono' ? 'mono' : ''}" style="--c:${c === 'mono' ? 'var(--fg)' : c}" title="${c === 'mono' ? 'モノクロ（黒白）' : c}"></button>`).join('')}<label class="sw-custom" title="カスタム"><input type="color" data-k="${s.key}" value="${v === 'mono' ? '#111111' : v}"></label></div>`;
-    if (s.type === 'secret') ctl = `<div class="secret">
-        <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="gsk_..." autocomplete="off" spellcheck="false">
-        <button class="btn sm" data-test>${icon('key', 15)}接続テスト</button>
-      </div><div class="secret-status muted">${v ? '保存済み' : '<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> で無料で発行できます'}</div>`;
+    if (s.type === 'secret') {
+      const prov = s.key === 'geminiKey' ? 'gemini' : 'groq';
+      const url = PROVIDERS[prov].keyUrl;
+      ctl = `<div class="secret">
+        <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="${prov === 'gemini' ? 'AIza...' : 'gsk_...'}" autocomplete="off" spellcheck="false">
+        <button class="btn sm" data-test="${prov}">${icon('key', 15)}接続テスト</button>
+      </div><div class="secret-status muted" data-status="${prov}">${v ? '保存済み' : `<a href="${url}" target="_blank" rel="noopener">${url.replace('https://', '')}</a> で無料で発行できます`}</div>`;
+    }
     if (s.type === 'model') return `<div class="set-row col" data-row="${s.key}"><div class="set-label"><b>${s.label}</b><span>Codepilot と Trace Mode で使うモデル。キーを設定すると、あなたのアカウントで使えるモデルを自動で確認します</span></div>${modelPicker()}</div>`;
     return `<div class="set-row ${s.type === 'secret' ? 'col' : ''}" data-row="${s.key}"><div class="set-label"><b>${s.label}</b>${s.desc ? `<span>${s.desc}</span>` : ''}</div><div class="set-ctl">${ctl}</div></div>`;
   }
@@ -95,7 +99,7 @@ export function openSettings(app, startSection = 'appearance') {
     const mc = e.target.closest('[data-model]');
     if (mc) { settings.set('model', mc.dataset.model); render(); app.toast(`モデル: ${prettyName(mc.dataset.model)}`); }
     if (e.target.closest('[data-refresh-models]')) await testKey(true);
-    if (e.target.closest('[data-test]')) await testKey(false);
+    if (e.target.closest('[data-test]')) await testKey(false, e.target.closest('[data-test]').dataset.test);
     const dd = e.target.closest('button[data-data]');
     if (dd?.dataset.data === 'export') {
       const a = document.createElement('a');
@@ -111,7 +115,7 @@ export function openSettings(app, startSection = 'appearance') {
     else if (inp.type === 'range') { settings.set(s.key, Number(inp.value)); inp.nextElementSibling.textContent = fmt(inp.value, s); }
     else if (inp.type === 'color') settings.set(s.key, inp.value);
     else if (inp.tagName === 'SELECT') settings.set(s.key, inp.value);
-    else if (s.type === 'secret') { settings.set(s.key, inp.value.trim()); localStorage.removeItem('fude.liveModels'); }
+    else if (s.type === 'secret') { settings.set(s.key, inp.value.trim()); if (s.key === 'groqKey') localStorage.removeItem('fude.liveModels'); }
   });
   body.addEventListener('change', async (e) => {
     if (e.target.matches('input[data-data="import"]')) {
@@ -125,11 +129,12 @@ export function openSettings(app, startSection = 'appearance') {
     }
     const inp = e.target.closest('[data-k]');
     if (inp?.type === 'color' || inp?.tagName === 'SELECT') render();
-    if (inp && SCHEMA.find((x) => x.key === inp.dataset.k)?.type === 'secret' && inp.value.trim()) testKey(false);
+    if (inp && SCHEMA.find((x) => x.key === inp.dataset.k)?.type === 'secret' && inp.value.trim()) testKey(false, inp.dataset.k === 'geminiKey' ? 'gemini' : 'groq');
   });
 
-  async function testKey(isRefresh) {
-    const st = body.querySelector('.secret-status');
+  async function testKey(isRefresh, prov = 'groq') {
+    if (prov === 'gemini') return testGeminiKey();
+    const st = body.querySelector('[data-status="groq"]');
     if (st) st.innerHTML = '<span class="spinner"></span> 確認中…';
     try {
       const ids = await refreshModels();
@@ -141,10 +146,27 @@ export function openSettings(app, startSection = 'appearance') {
       }
       if (!isRefresh && section !== 'ai') section = 'ai';
       render();
-      const st2 = body.querySelector('.secret-status');
+      const st2 = body.querySelector('[data-status="groq"]');
       if (st2) st2.innerHTML = `<span class="ok-dot"></span> 接続できました（${chat} モデル利用可）`;
     } catch (err) {
-      const st2 = body.querySelector('.secret-status');
+      const st2 = body.querySelector('[data-status="groq"]');
+      if (st2) st2.innerHTML = `<span class="err-dot"></span> ${escapeHtml(err.message)}`;
+      else app.toast(err.message, 'error');
+    }
+  }
+
+  async function testGeminiKey() {
+    const st = body.querySelector('[data-status="gemini"]');
+    if (st) st.innerHTML = '<span class="spinner"></span> 確認中…';
+    try {
+      const ids = await testGemini();
+      app.toast('Gemini に接続できました');
+      if (providerOf(settings.get('model')) === 'groq' && !settings.get('groqKey')) settings.set('model', 'gemini-4-neon');
+      section = 'ai'; render();
+      const st2 = body.querySelector('[data-status="gemini"]');
+      if (st2) st2.innerHTML = `<span class="ok-dot"></span> 接続できました${ids.length ? `（${ids.length} モデル）` : ''}`;
+    } catch (err) {
+      const st2 = body.querySelector('[data-status="gemini"]');
       if (st2) st2.innerHTML = `<span class="err-dot"></span> ${escapeHtml(err.message)}`;
       else app.toast(err.message, 'error');
     }

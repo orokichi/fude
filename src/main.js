@@ -838,8 +838,8 @@ function openGuide() {
       <div class="g-status">${fs.fsState() === 'connected' ? `${icon('check', 16)}「${escapeHtml(fs.folderName())}」に接続済み` : ''}</div>`
       : `<h2>${icon('folder', 22)} 保存フォルダー</h2><p>このブラウザはフォルダーへの保存に対応していません。<b>パソコンの Chrome か Edge</b> で開くと、専用フォルダーに保存できます。</p><p class="muted small">それまではブラウザ内に保存されます。</p>`,
     () => `<h2>${icon('key', 22)} AI を使う準備（任意）</h2>
-      <p>左の <b>Codepilot</b> や <b>Trace Mode</b> を使うには、無料の Groq API キーが必要です。</p>
-      <ol class="g-steps"><li>console.groq.com でキーを作成</li><li>設定 → AI にキーを貼り付け</li></ol>
+      <p>左の <b>Codepilot</b> や <b>Trace Mode</b> を使うには、無料の Groq か Gemini の API キーが必要です。</p>
+      <ol class="g-steps"><li>console.groq.com または aistudio.google.com/apikey でキーを作成</li><li>設定 → AI にキーを貼り付け</li></ol>
       <p class="muted small">キーはこのブラウザにだけ保存されます。</p>`,
   ];
   const { el, close } = modal(`<div class="guide"><div class="g-body"></div><div class="g-foot"><div class="g-dots"></div><div class="g-btns"></div></div></div>`, { cls: 'w-560', onClose: () => localStorage.setItem('cp.setupDone', '1') });

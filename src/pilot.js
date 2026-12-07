@@ -1,4 +1,4 @@
-import { streamChat, parseBlocks, normLang, prettyName, langRule } from './ai.js';
+import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage } from './ai.js';
 import { renderMarkdown } from './md.js';
 import { escapeHtml } from './preview.js';
 import { openSettings } from './settings-ui.js';
@@ -62,17 +62,17 @@ export function initPilot(app, el) {
 
   function emptyState() {
     if (msgs.children.length && !(msgs.children.length === 1 && msgs.firstElementChild.classList.contains('pl-empty'))) return;
-    const hasKey = !!settings.get('groqKey');
+    const keyOk = hasKey();
     msgs.innerHTML = `<div class="pl-empty">
       <div class="pl-hero">${icon('pilot', 36)}</div>
       <h3>Codepilot</h3>
       <p>コードを選択して質問したり、AI にそのまま編集させたりできます。編集はエディターにリアルタイムで反映されます。</p>
-      ${hasKey ? `<div class="pl-suggest">${['このコードを説明して', 'スマホでも見やすくして', 'ダークモードに対応して', 'バグがないか見て', 'アニメーションを加えて'].map((s) => `<button data-sug="${s}">${s}</button>`).join('')}</div>`
-        : `<div class="pl-setup"><b>${icon('key', 16)}まずは Groq API キーを設定</b><span>無料で発行でき、GPT OSS 120B などが使えます。</span><button class="btn primary sm" data-setup>キーを設定する</button></div>`}
+      ${keyOk ? `<div class="pl-suggest">${['このコードを説明して', 'スマホでも見やすくして', 'ダークモードに対応して', 'バグがないか見て', 'アニメーションを加えて'].map((s) => `<button data-sug="${s}">${s}</button>`).join('')}</div>`
+        : `<div class="pl-setup"><b>${icon('key', 16)}まずは API キーを設定</b><span>Groq（GPT OSS 120B など）か Gemini のキーを無料で発行できます。今のモデル: ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary sm" data-setup>キーを設定する</button></div>`}
     </div>`;
   }
   emptyState();
-  settings.on((k) => { if (k === 'groqKey' || k === '*') emptyState(); });
+  settings.on((k) => { if (['groqKey', 'geminiKey', 'model', '*'].includes(k)) emptyState(); });
 
   // ---- open / close ----
   function open() { el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
@@ -158,7 +158,7 @@ export function initPilot(app, el) {
 
   // ---- ASK ----
   async function ask(text, { includeAll } = {}) {
-    if (!settings.get('groqKey')) { emptyState(); app.toast('先に Groq API キーを設定してください', 'error'); openSettings(app, 'ai'); return; }
+    if (!hasKey()) { emptyState(); app.toast(missingKeyMessage(), 'error'); openSettings(app, 'ai'); return; }
     open();
     const ctx = state.ctx.splice(0); renderCtx();
     userMsg(text, ctx);
@@ -203,7 +203,7 @@ export function initPilot(app, el) {
 
   // ---- EDIT (real-time) ----
   async function edit(instruction, { lang: forceLang, extra = '', label } = {}) {
-    if (!settings.get('groqKey')) { emptyState(); app.toast('先に Groq API キーを設定してください', 'error'); openSettings(app, 'ai'); return; }
+    if (!hasKey()) { emptyState(); app.toast(missingKeyMessage(), 'error'); openSettings(app, 'ai'); return; }
     open();
     const ctx = state.ctx.splice(0); renderCtx();
     userMsg(label || instruction, ctx);

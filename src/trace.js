@@ -1,5 +1,5 @@
 import { createEditor } from './editor.js';
-import { streamChat, parseBlocks, normLang, langRule, prettyName } from './ai.js';
+import { streamChat, parseBlocks, normLang, langRule, prettyName, hasKey, missingKeyMessage } from './ai.js';
 import { renderMarkdown } from './md.js';
 import { escapeHtml } from './preview.js';
 import { openSettings } from './settings-ui.js';
@@ -49,7 +49,7 @@ export function initTrace(app, el) {
 
   // ---------- setup modal ----------
   function start(prefill = '') {
-    if (!settings.get('groqKey')) { app.toast('Trace Mode には Groq API キーが必要です', 'error'); openSettings(app, 'ai'); return; }
+    if (!hasKey()) { app.toast('Trace Mode には ' + missingKeyMessage().replace('先に ', '').replace('を設定してください', 'が必要です'), 'error'); openSettings(app, 'ai'); return; }
     const level = settings.get('traceLevel');
     const { el: m, close } = app.modal(`
       <div class="modal-head"><h3>${icon('trace')}Trace Mode</h3><button class="icon-btn" data-close>${icon('close')}</button></div>

@@ -9,11 +9,16 @@ export const CURATED = [
   { id: 'llama-3.1-8b-instant', vendor: 'Meta', tags: ['軽量', '高速'], speed: 560, ctx: 131072, note: '小さく速い' },
   { id: 'minimaxai/minimax-m2.7', vendor: 'MiniMax', tags: ['長文脈'], speed: 260, ctx: 196608, note: '長いコードも読める' },
   { id: 'meta-models/muse-spark-open', vendor: 'Meta', tags: ['新しい'], speed: 350, ctx: 131072, note: '新しいオープンモデル' },
+  { id: 'gemini-4-carbon', vendor: 'Google', provider: 'gemini', tags: ['最強', '推論'], ctx: 1048576, note: 'Gemini でいちばん賢い' },
+  { id: 'gemini-4-neon', vendor: 'Google', provider: 'gemini', tags: ['おすすめ', 'コード強い'], ctx: 1048576, note: '賢くて速い' },
+  { id: 'gemini-4-hydrogen', vendor: 'Google', provider: 'gemini', tags: ['高速'], ctx: 1048576, note: '普段使いに速い' },
+  { id: 'gemini-3.8-flash', vendor: 'Google', provider: 'gemini', tags: ['前世代'], ctx: 1048576, note: 'バランス型' },
+  { id: 'gemini-3.5-flash-lite', vendor: 'Google', provider: 'gemini', tags: ['軽量', '低コスト'], ctx: 1048576, note: '軽い質問に' },
   { id: 'openai/gpt-oss-safeguard-20b', vendor: 'OpenAI', tags: ['安全'], speed: 1000, ctx: 131072, note: '安全性チェック向け' },
 ];
 
-const SPECIAL = { gpt: 'GPT', oss: 'OSS', llama: 'Llama', qwen: 'Qwen', minimax: 'MiniMax', kimi: 'Kimi', mixtral: 'Mixtral', gemma: 'Gemma', deepseek: 'DeepSeek', compound: 'Compound', groq: 'Groq', ai: 'AI', instruct: 'Instruct', instant: 'Instant', versatile: 'Versatile', mini: 'Mini', safeguard: 'Safeguard', muse: 'Muse', spark: 'Spark', open: 'Open', maverick: 'Maverick', scout: 'Scout', allam: 'ALLaM' };
-const NAME_OVERRIDE = { 'openai/gpt-oss-safeguard-20b': 'Safety GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B', 'minimaxai/minimax-m2.7': 'MiniMax M2.7' };
+const SPECIAL = { gemini: 'Gemini', flash: 'Flash', pro: 'Pro', carbon: 'Carbon', neon: 'Neon', hydrogen: 'Hydrogen', gpt: 'GPT', oss: 'OSS', llama: 'Llama', qwen: 'Qwen', minimax: 'MiniMax', kimi: 'Kimi', mixtral: 'Mixtral', gemma: 'Gemma', deepseek: 'DeepSeek', compound: 'Compound', groq: 'Groq', ai: 'AI', instruct: 'Instruct', instant: 'Instant', versatile: 'Versatile', mini: 'Mini', safeguard: 'Safeguard', muse: 'Muse', spark: 'Spark', open: 'Open', maverick: 'Maverick', scout: 'Scout', allam: 'ALLaM' };
+const NAME_OVERRIDE = { 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite', 'openai/gpt-oss-safeguard-20b': 'Safety GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B', 'minimaxai/minimax-m2.7': 'MiniMax M2.7' };
 
 /** "openai/gpt-oss-120b" -> "GPT OSS 120B" */
 export function prettyName(id) {
@@ -34,9 +39,23 @@ export function prettyName(id) {
 
 const NON_CHAT = /(whisper|orpheus|tts|guard-2|prompt-guard|playai|distil)/i;
 
+export const providerOf = (id) => (/^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
+export const PROVIDERS = {
+  groq: { label: 'Groq', key: 'groqKey', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
+  gemini: { label: 'Gemini', key: 'geminiKey', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey' },
+};
+/** Is there a key for the provider of the given (or current) model? */
+export function hasKey(model) { return !!settings.get(PROVIDERS[providerOf(model || settings.get('model'))].key); }
+export const anyKey = () => !!(settings.get('groqKey') || settings.get('geminiKey'));
+export function missingKeyMessage(model) { return `先に ${PROVIDERS[providerOf(model || settings.get('model'))].label} API キーを設定してください`; }
+
 export function modelList() {
   const live = JSON.parse(localStorage.getItem('fude.liveModels') || 'null');
-  const list = CURATED.map((m) => ({ ...m, name: prettyName(m.id), available: live ? live.includes(m.id) : null }));
+  const list = CURATED.map((m) => {
+    const prov = m.provider || 'groq';
+    const available = prov === 'gemini' ? (settings.get('geminiKey') ? true : null) : (live ? live.includes(m.id) : null);
+    return { ...m, provider: prov, name: prettyName(m.id), available };
+  });
   if (live) {
     for (const id of live) {
       if (NON_CHAT.test(id) || list.find((m) => m.id === id)) continue;
@@ -46,14 +65,13 @@ export function modelList() {
   return list;
 }
 
-const ENDPOINT = 'https://api.groq.com/openai/v1';
-
-async function groqFetch(path, init) {
-  const key = settings.get('groqKey');
-  if (!key) throw new Error('Groq API キーが未設定です。設定 → AI・Codepilot から登録してください。');
+async function groqFetch(path, init, provider = 'groq') {
+  const P = PROVIDERS[provider];
+  const key = settings.get(P.key);
+  if (!key) throw new Error(`${P.label} API キーが未設定です。設定 → AI・Codepilot から登録してください。`);
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
-  const direct = () => fetch(ENDPOINT + path, { ...init, headers });
-  const proxy = () => fetch('/api/groq?path=' + encodeURIComponent(path), { ...init, headers: { ...headers, 'x-groq-key': key } });
+  const direct = () => fetch(P.base + path, { ...init, headers });
+  const proxy = () => fetch(`/api/groq?provider=${provider}&path=` + encodeURIComponent(path), { ...init, headers: { ...headers, 'x-groq-key': key } });
   let res;
   if (settings.get('useProxy')) res = await proxy();
   else {
@@ -69,6 +87,12 @@ async function groqFetch(path, init) {
   return res;
 }
 
+export async function testGemini() {
+  const res = await groqFetch('/models', { method: 'GET' }, 'gemini');
+  const j = await res.json();
+  return (j.data || []).map((m) => m.id.replace(/^models\//, '')).filter((id) => id.startsWith('gemini'));
+}
+
 export async function refreshModels() {
   const res = await groqFetch('/models', { method: 'GET' });
   const j = await res.json();
@@ -82,11 +106,18 @@ export async function refreshModels() {
  */
 export async function streamChat(messages, { onDelta, onThinking, signal, model, temperature, json } = {}) {
   model = model || settings.get('model');
-  const body = { model, messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_completion_tokens: 16384 };
-  if (/gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
-  if (/qwen3/.test(model)) body.reasoning_format = 'parsed';
+  const provider = providerOf(model);
+  const body = { model, messages, stream: true, temperature: temperature ?? settings.get('temperature') };
+  if (provider === 'gemini') {
+    body.max_tokens = 32768;
+    body.reasoning_effort = settings.get('reasoning');
+  } else {
+    body.max_completion_tokens = 16384;
+    if (/gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
+    if (/qwen3/.test(model)) body.reasoning_format = 'parsed';
+  }
   if (json) body.response_format = { type: 'json_object' };
-  const res = await groqFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body), signal });
+  const res = await groqFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body), signal }, provider);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '', text = '', thinking = false;
