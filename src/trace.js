@@ -6,19 +6,23 @@ import { openSettings } from './settings-ui.js';
 import { diffLines } from 'diff';
 
 const LABEL = { html: 'HTML', css: 'CSS', js: 'JS' };
+const SAVED = 'cp.traces', ACTIVE = 'cp.traceActive';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || []; } catch { return []; } };
+const storeSaved = (l) => { try { localStorage.setItem(SAVED, JSON.stringify(l.slice(0, 40))); } catch {} };
 const EXAMPLES = ['自己紹介のプロフィールカード', 'カフェのメニューページ', 'ToDo リスト', 'ストップウォッチ', 'じゃんけんゲーム', 'おみくじアプリ', '画像ギャラリー', 'ポートフォリオのトップページ'];
 
 export function initTrace(app, el) {
   const { icon, settings } = app;
-  const st = { ref: null, refEds: {}, ghostEds: {}, ghostOn: false, tab: 'html', prompt: '', diffTimer: 0, gen: null };
+  const st = { id: null, level: 'beginner', steps: '', ref: null, refEds: {}, ghostEds: {}, ghostOn: false, tab: 'html', prompt: '', diffTimer: 0, gen: null };
 
   el.innerHTML = `
     <div class="tr-head">
       <div class="tr-title">${icon('trace', 16)}<b>トレースモード</b><span class="tr-prompt"></span></div>
       <div class="tr-actions">
+        <button class="icon-btn sm tr-mark" data-tr="mark" title="このトレースを保存（オフラインでも再開できます）">${icon('bookmark', 15)}</button>
         <button class="btn sm ghost-toggle" data-tr="ghost" title="トレースモードのコードを自分のコードに重ねる">${icon('ghost', 15)}<span>Ghost</span></button>
-        <button class="btn sm" data-tr="check" title="Codepilot が違いをチェック">${icon('bug', 15)}<span>チェック</span></button>
-        <button class="icon-btn sm" data-tr="regen" title="トレースモードのコードを作り直す">${icon('refresh', 15)}</button>
+        <button class="btn sm ai-only" data-tr="check" title="Codepilot が違いをチェック">${icon('bug', 15)}<span>チェック</span></button>
+        <button class="icon-btn sm ai-only" data-tr="regen" title="トレースモードのコードを作り直す">${icon('refresh', 15)}</button>
         <button class="icon-btn sm" data-tr="exit" title="Trace Mode を終了">${icon('close', 15)}</button>
       </div>
     </div>
@@ -38,6 +42,7 @@ export function initTrace(app, el) {
     if (a === 'check') check();
     if (a === 'regen') start(st.prompt);
     if (a === 'exit') exit();
+    if (a === 'mark') toggleMark();
   });
 
   function onTab(lang) {
@@ -49,6 +54,11 @@ export function initTrace(app, el) {
 
   // ---------- setup modal ----------
   function start(prefill = '') {
+    if (!navigator.onLine) return openSaved();
+    if (!hasKey() && loadSaved().length) return openSaved();
+    return startSetup(prefill);
+  }
+  function startSetup(prefill = '') {
     if (!hasKey()) { app.toast('Trace Mode には ' + missingKeyMessage().replace('先に ', '').replace('を設定してください', 'が必要です'), 'error'); openSettings(app, 'ai'); return; }
     const level = settings.get('traceLevel');
     const { el: m, close } = app.modal(`
@@ -63,10 +73,12 @@ export function initTrace(app, el) {
         <div class="ts-examples">${EXAMPLES.map((x) => `<button data-ex="${x}">${x}</button>`).join('')}</div>
         <div class="ts-row"><label>難しさ</label><div class="seg">${[['beginner', 'はじめて'], ['basic', '初級'], ['intermediate', '中級']].map(([v, l]) => `<button data-lv="${v}" class="${v === level ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <label class="ts-check"><input type="checkbox" class="ts-fresh" checked> 新しいペンで始める（今のコードは保存されます）</label>
+        ${loadSaved().length ? `<button class="ts-saved" data-saved>${icon('bookmark', 16)}<span>保存したトレース（${loadSaved().length}）から再開</span></button>` : ''}
         <div class="ts-foot"><span class="muted">${icon('model', 14)} ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary" data-go>${icon('spark', 16)}トレースモードを始める</button></div>
       </div>`, { cls: 'w-600' });
     let lv = level;
     m.addEventListener('click', (e) => {
+      if (e.target.closest('[data-saved]')) { close(); openSaved(); return; }
       const ex = e.target.closest('[data-ex]'); if (ex) m.querySelector('.ts-prompt').value = ex.dataset.ex;
       const l = e.target.closest('[data-lv]'); if (l) { lv = l.dataset.lv; settings.set('traceLevel', lv); m.querySelectorAll('[data-lv]').forEach((b) => b.classList.toggle('on', b === l)); }
       if (e.target.closest('[data-go]')) {
@@ -91,6 +103,7 @@ export function initTrace(app, el) {
 
   function exit() {
     st.gen?.abort();
+    localStorage.removeItem(ACTIVE);
     if (st.ghostOn) toggleGhost();
     app.traceActive = false;
     el.hidden = true;
@@ -101,7 +114,8 @@ export function initTrace(app, el) {
   }
 
   async function generate(prompt, level, fresh) {
-    st.prompt = prompt;
+    st.prompt = prompt; st.level = level; st.id = Math.random().toString(36).slice(2, 10); st.steps = '';
+    markBtn();
     if (fresh) {
       app.persist(true);
       app.loadPen({ id: Math.random().toString(36).slice(2, 10), title: 'Trace: ' + prompt.slice(0, 30), html: '', css: '', js: '', created: Date.now(), updated: Date.now() });
@@ -122,7 +136,7 @@ export function initTrace(app, el) {
       raf = 0;
       const blocks = parseBlocks(out);
       const intro = out.split('```')[0].trim();
-      if (intro) { steps.hidden = false; steps.querySelector('.md').innerHTML = renderMarkdown(intro, { blockActions: false }); }
+      if (intro) { st.steps = intro; steps.hidden = false; steps.querySelector('.md').innerHTML = renderMarkdown(intro, { blockActions: false }); }
       for (const b of blocks) {
         const l = normLang(b.lang); if (!st.ref.hasOwnProperty(l)) continue;
         st.ref[l] = b.code.replace(/\n$/, '');
@@ -142,6 +156,7 @@ export function initTrace(app, el) {
       app.setActiveTab('html');
       app.pilot.note(`<p>${icon('trace', 15)} <b>トレースモードの準備ができました。</b>左のコードを見ながら、右のエディターで同じように書いてみましょう。迷ったら <b>Ghost</b> でコードを重ねたり、<b>チェック</b>で違いを教えてもらえます。</p>`);
       if (fresh) app.pen.title = 'Trace: ' + prompt.slice(0, 30);
+      saveActive();
     } catch (err) {
       if (err.name !== 'AbortError') app.toast(err.message, 'error');
     } finally { gen.hidden = true; st.gen = null; }
@@ -149,6 +164,73 @@ export function initTrace(app, el) {
 
   function updateCounts() {
     el.querySelectorAll('[data-ttab]').forEach((b) => { const n = (st.ref?.[b.dataset.ttab] || '').split('\n').filter((x) => x.trim()).length; b.querySelector('em').textContent = n ? n : ''; });
+  }
+
+  // ---------- saved traces (localStorage, works offline) ----------
+  function session() {
+    return { id: st.id, prompt: st.prompt, level: st.level, steps: st.steps, ref: st.ref, penId: app.pen?.id, mine: app.currentCode(), updated: Date.now() };
+  }
+  function saveActive() { if (st.ref && st.id) try { localStorage.setItem(ACTIVE, JSON.stringify(session())); } catch {} }
+  function isMarked() { return !!st.id && loadSaved().some((x) => x.id === st.id); }
+  function markBtn() { const b = el.querySelector('.tr-mark'); const on = isMarked(); b.classList.toggle('on', on); b.title = on ? '保存済み（押すと保存を解除）' : 'このトレースを保存（オフラインでも再開できます）'; }
+  function toggleMark() {
+    if (!st.ref) return;
+    app.persist(true);
+    let list = loadSaved();
+    if (isMarked()) { list = list.filter((x) => x.id !== st.id); app.toast('保存を解除しました'); }
+    else { list.unshift(session()); app.toast('トレースを保存しました。オフラインでも再開できます'); }
+    storeSaved(list); markBtn();
+  }
+  function updateMarked() {
+    if (!isMarked()) return;
+    storeSaved(loadSaved().map((x) => (x.id === st.id ? session() : x)));
+  }
+  function resume(t) {
+    if (st.ghostOn) toggleGhost();
+    st.gen?.abort();
+    app.persist(true);
+    const pen = app.getPen(t.penId) || { id: t.penId || Math.random().toString(36).slice(2, 10), title: 'Trace: ' + t.prompt.slice(0, 30), ...t.mine, created: Date.now(), updated: Date.now() };
+    app.loadPen(pen);
+    show(t);
+    saveActive();
+  }
+  function show(t) {
+    Object.assign(st, { id: t.id, prompt: t.prompt, level: t.level || 'beginner', steps: t.steps || '', ref: { html: '', css: '', js: '', ...t.ref } });
+    enter();
+    el.querySelector('.tr-prompt').textContent = st.prompt;
+    for (const l of ['html', 'css', 'js']) st.refEds[l].setDoc(st.ref[l]);
+    const steps = el.querySelector('.tr-steps');
+    steps.hidden = !st.steps;
+    if (st.steps) steps.querySelector('.md').innerHTML = renderMarkdown(st.steps, { blockActions: false });
+    updateCounts(); markBtn();
+  }
+  /** Bring back the trace that was open before reload. */
+  function restore() {
+    let t = null; try { t = JSON.parse(localStorage.getItem(ACTIVE)); } catch {}
+    if (!t?.ref) return;
+    if (t.penId && app.pen?.id !== t.penId) { const pen = app.getPen(t.penId); if (pen) app.loadPen(pen); }
+    show(t);
+  }
+  function openSaved() {
+    const list = loadSaved();
+    const off = !navigator.onLine;
+    const { el: m, close } = app.modal(`
+      <div class="modal-head"><h3>${icon('bookmark')}保存したトレース</h3><button class="icon-btn" data-close>${icon('close')}</button></div>
+      <div class="modal-body">
+        ${off ? `<p class="muted ts-off">${icon('offline', 15)} オフラインです。保存したトレースから作業を再開できます。</p>` : ''}
+        ${list.length ? `<div class="saved-traces">${list.map((t) => `
+          <div class="st-item" data-id="${t.id}">
+            <button class="st-open" data-open="${t.id}"><b>${escapeHtml(t.prompt)}</b><span>${new Date(t.updated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ・ ${['html', 'css', 'js'].map((l) => (t.ref?.[l] || '').split('\n').filter((x) => x.trim()).length).reduce((a, b) => a + b, 0)} 行</span></button>
+            <button class="icon-btn sm" data-del="${t.id}" title="削除">${icon('trash', 15)}</button>
+          </div>`).join('')}</div>`
+        : `<p class="muted">まだ保存したトレースはありません。トレースモードの ${icon('bookmark', 14)} ボタンで保存できます。</p>`}
+        ${off ? '' : `<div class="ts-foot"><span></span><button class="btn primary" data-new>${icon('spark', 16)}新しくトレースを始める</button></div>`}
+      </div>`, { cls: 'w-600' });
+    m.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-open]'); if (o) { const t = loadSaved().find((x) => x.id === o.dataset.open); if (t) { close(); resume(t); app.toast('トレースを再開しました'); } }
+      const d = e.target.closest('[data-del]'); if (d) { storeSaved(loadSaved().filter((x) => x.id !== d.dataset.del)); d.closest('.st-item').remove(); if (d.dataset.del === st.id) markBtn(); }
+      if (e.target.closest('[data-new]')) { close(); if (!hasKey()) { openSettings(app, 'ai'); return; } startSetup(); }
+    });
   }
 
   // ---------- Ghost ----------
@@ -201,6 +283,7 @@ export function initTrace(app, el) {
   }
 
   function onUserChange() {
+    if (app.traceActive) { clearTimeout(st.saveTimer); st.saveTimer = setTimeout(() => { saveActive(); updateMarked(); }, 1500); }
     if (!st.ghostOn) return;
     clearTimeout(st.diffTimer);
     st.diffTimer = setTimeout(refreshDiff, 350);
@@ -259,7 +342,7 @@ export function initTrace(app, el) {
   function reconfigure() { Object.values(st.refEds).forEach((v) => v.reconfigure()); Object.values(st.ghostEds).forEach((v) => v.reconfigure()); }
 
   return {
-    start, exit, onTab, onUserChange, refreshDiff, reconfigure, applyGhostOpacity, jumpTo, fixIssue,
+    start, exit, restore, openSaved, onTab, onUserChange, refreshDiff, reconfigure, applyGhostOpacity, jumpTo, fixIssue,
     refCode: () => st.ref, get ghostOn() { return st.ghostOn; },
   };
 }

@@ -76,7 +76,7 @@ export function initPilot(app, el) {
   settings.on((k) => { if (['groqKey', 'geminiKey', 'model', '*'].includes(k)) emptyState(); });
 
   // ---- open / close ----
-  function open() { el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
+  function open() { if (!navigator.onLine) { app.toast('オフラインのため AI は使えません'); return; } el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
   function close() { el.hidden = true; resizer.hidden = true; shell.classList.remove('pilot-open'); app.applyLayout(); }
   function toggle() { el.hidden ? (open(), ta.focus()) : close(); }
   function setMode(m) {

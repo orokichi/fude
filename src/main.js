@@ -113,6 +113,7 @@ function loadPen(pen) {
   run();
 }
 app.loadPen = loadPen;
+app.getPen = (id) => loadPens()[id];
 
 // ---------------- DOM ----------------
 const root = document.getElementById('app');
@@ -148,6 +149,7 @@ function boot() {
     </a>
     <div class="title-wrap"><input class="pen-title" maxlength="80" spellcheck="false" aria-label="ペンのタイトル"><span class="saved-dot" title="保存状態"></span></div>
     <div class="top-actions">
+      <span class="offline-badge" title="オフライン">${icon('offline', 15)}<span>オフライン</span></span>
       <button class="btn ghost-btn" data-act="pilot" title="AI アシスタント (Ctrl+I)">${icon('pilot')}<span>AI</span></button>
       <button class="btn ghost-btn" data-act="trace" title="Trace Mode">${icon('trace')}<span>Trace Mode</span></button>
       <span class="sep"></span>
@@ -256,6 +258,16 @@ function boot() {
   initStorage();
 
   settings.on(onSettingChange);
+  const netState = () => {
+    const off = !navigator.onLine;
+    app.offline = off;
+    document.documentElement.classList.toggle('offline', off);
+    if (off) app.pilot?.close();
+  };
+  netState();
+  window.addEventListener('online', () => { netState(); toast('オンラインに戻りました'); });
+  window.addEventListener('offline', () => { netState(); toast('オフラインです。AI 機能は使えませんが、編集とトレースは続けられます'); });
+  app.trace.restore();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); });
   new ResizeObserver(() => fitDevice()).observe(viewport);
   window.addEventListener('keydown', globalKeys);
@@ -771,10 +783,18 @@ async function start() {
   const err = params.get('login_error');
   if (err) history.replaceState(null, '', '/' + location.hash);
   let user = null;
-  try {
-    const r = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
-    if (r.ok) user = (await r.json()).user;
-  } catch {}
+  let netFail = !navigator.onLine;
+  if (!netFail) {
+    try {
+      const r = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (r.ok) user = (await r.json()).user;
+      if (user) localStorage.setItem('cp.user', JSON.stringify(user));
+      else if (r.status === 401) localStorage.removeItem('cp.user');
+      else netFail = true;
+    } catch { netFail = true; }
+  }
+  // Offline: keep working as the last signed-in user
+  if (!user && netFail) { try { user = JSON.parse(localStorage.getItem('cp.user')); } catch {} }
   if (!user) return renderLogin(err);
   app.user = user;
   boot();
@@ -934,3 +954,6 @@ if (hash.startsWith('#/v/')) renderPublished(hash.slice(4));
 else start();
 window.addEventListener('hashchange', () => { if (/^#\/(v|p)\//.test(location.hash)) location.reload(); });
 
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('sw', e)));
+}
