@@ -151,6 +151,7 @@ function boot() {
       <button class="btn ghost-btn" data-act="pilot" title="AI アシスタント (Ctrl+I)">${icon('pilot')}<span>AI</span></button>
       <button class="btn ghost-btn" data-act="trace" title="Trace Mode">${icon('trace')}<span>Trace Mode</span></button>
       <span class="sep"></span>
+      <button class="icon-btn" data-act="preview" title="プレビューを隠す (Ctrl+Shift+P)">${icon('eye')}</button>
       <button class="btn" data-act="run" title="実行 (Ctrl+Enter)">${icon('play')}<span>実行</span></button>
       <button class="btn" data-act="save" title="保存 (Ctrl+S)">${icon('save')}<span>保存</span></button>
       <button class="btn primary" data-act="share" title="公開">${icon('share')}<span>公開</span></button>
@@ -225,6 +226,7 @@ function boot() {
   statusEl = root.querySelector('.pv-status');
   app.frame = frame;
 
+  app.previewHidden = localStorage.getItem('cp.previewHidden') === '1';
   buildEditors();
   wireTopbar();
   wirePreview();
@@ -259,12 +261,13 @@ function boot() {
 
 // ---------------- editors ----------------
 function buildEditors() {
-  editorsEl.innerHTML = `<div class="ed-tabs">${LANGS.map((l) => `<button data-tab="${l.id}"><i style="background:${l.color}"></i>${l.label}</button>`).join('')}</div>` +
+  editorsEl.innerHTML = `<div class="ed-tabs">${LANGS.map((l) => `<button data-tab="${l.id}"><i style="background:${l.color}"></i>${l.label}</button>`).join('')}<button class="focus-exit" data-focus-exit title="集中モードを終了 (Esc)">${icon('close', 14)}<span>集中モードを終了</span></button></div>` +
     LANGS.map((l) => `<div class="pane" data-lang="${l.id}">
       <div class="pane-head"><span class="pane-label"><i style="background:${l.color}"></i>${l.label}</span>
         <span class="pane-actions">
           <button class="icon-btn xs" data-pa="ctx" title="このファイルをCodepilotに添付">${icon('attach', 14)}</button>
           <button class="icon-btn xs" data-pa="format" title="インデントを整える">${icon('format', 14)}</button>
+          <button class="icon-btn xs" data-pa="focus" title="このコードに集中（全画面で編集） Ctrl+Shift+F">${icon('fullscreen', 14)}</button>
         </span></div>
       <div class="pane-body"><div class="ghost-layer" hidden></div><div class="ed-host"></div></div>
     </div>`).join('');
@@ -284,13 +287,15 @@ function buildEditors() {
     app.editors[l.id].dom.addEventListener('focusin', () => { app.activeTab = l.id; app.lastFocused = l.id; });
   }
   editorsEl.addEventListener('click', (e) => {
+    if (e.target.closest('[data-focus-exit]')) return setFocus(null);
     const tab = e.target.closest('[data-tab]');
-    if (tab) return setActiveTab(tab.dataset.tab);
+    if (tab) { setActiveTab(tab.dataset.tab); if (app.focusLang) { app.focusLang = tab.dataset.tab; app.editors[app.focusLang].focus(); } return; }
     const pa = e.target.closest('[data-pa]');
     if (!pa) return;
     const lang = pa.closest('.pane').dataset.lang;
     if (pa.dataset.pa === 'ctx') { app.pilot.open(); app.pilot.addContext({ lang, whole: true }); }
     if (pa.dataset.pa === 'format') formatEditor(lang);
+    if (pa.dataset.pa === 'focus') setFocus(app.focusLang ? null : lang);
   });
   setActiveTab('html');
 }
@@ -466,7 +471,11 @@ function applyLayout() {
   const s = settings.all();
   stage.dataset.layout = s.layout;
   if (!stage.style.getPropertyValue('--split')) stage.style.setProperty('--split', s.layout === 'top' ? '46%' : '50%');
-  const arrange = app.traceActive ? 'tabs' : s.editorArrange;
+  const arrange = app.traceActive || app.focusLang ? 'tabs' : s.editorArrange;
+  stage.classList.toggle('focus', !!app.focusLang);
+  stage.classList.toggle('no-preview', !!app.focusLang || !!app.previewHidden);
+  const pb = root.querySelector('[data-act="preview"]');
+  if (pb) { pb.innerHTML = icon(app.previewHidden ? 'eyeOff' : 'eye'); pb.title = app.previewHidden ? 'プレビューを表示 (Ctrl+Shift+P)' : 'プレビューを隠す (Ctrl+Shift+P)'; pb.classList.toggle('on', !!app.previewHidden); }
   editorsEl.dataset.arrange = arrange;
   document.documentElement.dataset.density = s.uiDensity;
   consoleEl.hidden = !s.showConsole;
@@ -542,6 +551,7 @@ function wireTopbar() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'run') run();
+    if (a === 'preview') togglePreview();
     if (a === 'save') persist();
     if (a === 'share') openShare();
     if (a === 'pens') openPens();
@@ -554,8 +564,25 @@ function wireTopbar() {
   });
 }
 
+function setFocus(lang) {
+  app.focusLang = lang;
+  if (lang) setActiveTab(lang);
+  applyLayout();
+  if (lang) { app.editors[lang].focus(); toast('集中モード: Esc で終了'); }
+  else run();
+}
+app.setFocus = setFocus;
+function togglePreview() {
+  app.previewHidden = !app.previewHidden;
+  localStorage.setItem('cp.previewHidden', app.previewHidden ? '1' : '');
+  applyLayout();
+  if (!app.previewHidden) run();
+}
 function globalKeys(e) {
   const mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'Escape' && app.focusLang && !document.querySelector('.modal-wrap') && !document.querySelector('.cm-tooltip-autocomplete')) { setFocus(null); return; }
+  if (mod && e.shiftKey && (e.key === 'F' || e.key === 'f')) { e.preventDefault(); setFocus(app.focusLang ? null : (app.lastFocused || app.activeTab || 'html')); return; }
+  if (mod && e.shiftKey && (e.key === 'P' || e.key === 'p')) { e.preventDefault(); togglePreview(); return; }
   if (mod && e.key === 's') { e.preventDefault(); persist(); }
   if (mod && e.key === 'Enter') { e.preventDefault(); run(); }
   if (mod && e.key === ',') { e.preventDefault(); openSettings(app); }

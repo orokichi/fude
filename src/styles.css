@@ -575,3 +575,11 @@ body.resizing iframe { pointer-events: none; }
 .ph-empty { color: var(--muted); font-size: 13px; text-align: center; margin-top: 40px; }
 .ph-clear { align-self: center; }
 [data-pl="history"].on { background: var(--surface-2); }
+/* ---- focus mode / hide preview ---- */
+.stage.no-preview { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
+.stage.no-preview .preview, .stage.no-preview .stage-resizer { display: none; }
+.focus-exit { display: none !important; margin-left: auto; }
+.stage.focus .focus-exit { display: inline-flex !important; color: var(--fg) !important; font-weight: 500 !important; }
+.stage.focus .editors { border-radius: var(--radius); }
+.stage.focus .pane-head [data-pa="focus"] { background: var(--surface-3); }
+[data-act="preview"].on { background: var(--surface-2); }

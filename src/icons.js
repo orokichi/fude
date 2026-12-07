@@ -37,6 +37,7 @@ const P = {
   layoutLeft: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/>',
   layoutTop: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 11h18"/>',
   layoutRight: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   wand: '<path d="M4 20L15 9"/><path d="M15 4v2M15 12v2M11 8h2M17 8h2M12.2 5.2l1.4 1.4M16.4 9.4l1.4 1.4M17.8 5.2l-1.4 1.4"/>',
   bug: '<rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V5M9 4l1.5 1.5M15 4l-1.5 1.5M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2"/>',
