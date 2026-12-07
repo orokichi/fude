@@ -179,7 +179,7 @@ function boot() {
         <div class="pv-bar">
           <div class="pv-left">
             <span class="pv-status"><i></i><span>準備中</span></span>
-            <div class="seg pv-source" hidden><button data-src="mine" class="on">自分</button><button data-src="ref">お手本</button></div>
+            <div class="seg pv-source" hidden><button data-src="mine" class="on">自分</button><button data-src="ref">トレースモード</button></div>
           </div>
           <div class="seg pv-devices">${DEVICES.map((d) => `<button data-dev="${d.id}" title="${d.label}" class="${d.id === 'auto' ? 'on' : ''}">${icon(d.icon, 16)}</button>`).join('')}</div>
           <div class="pv-right">

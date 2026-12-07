@@ -1,4 +1,4 @@
-import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage, providerOf } from './ai.js';
+import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage, providerOf, modelList, PROVIDERS } from './ai.js';
 import { brandIcon } from './icons.js';
 import { renderMarkdown } from './md.js';
 import { escapeHtml } from './preview.js';
@@ -30,7 +30,7 @@ export function initPilot(app, el) {
   el.innerHTML = `
     <div class="pl-head">
       <div class="pl-title">${icon('pilot')}<b>Codepilot</b></div>
-      <button class="model-chip" title="モデルを変更"></button>
+      <button class="model-chip" title="モデルを変更" aria-haspopup="menu" aria-expanded="false"></button>
       <button class="icon-btn sm" data-pl="history" title="チャット履歴">${icon('history', 16)}</button>
       <button class="icon-btn sm" data-pl="new" title="新しい会話">${icon('plus', 16)}</button>
       <button class="icon-btn sm" data-pl="close" title="閉じる">${icon('close', 16)}</button>
@@ -103,13 +103,38 @@ export function initPilot(app, el) {
   }
   ctxEl.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) { state.ctx = state.ctx.filter((c) => c.id !== b.dataset.rm); renderCtx(); } });
 
+  // ---- quick model menu (M3 Expressive) ----
+  let mm = null;
+  function closeModelMenu() { if (!mm) return; const m = mm; mm = null; m.classList.add('out'); setTimeout(() => m.remove(), 180); el.querySelector('.model-chip').setAttribute('aria-expanded', 'false'); }
+  function toggleModelMenu() {
+    if (mm) return closeModelMenu();
+    const cur = settings.get('model');
+    const list = modelList().filter((m) => m.available !== false);
+    const group = (prov) => list.filter((m) => (m.provider || 'groq') === prov).map((m) => {
+      const keyOk = !!settings.get(PROVIDERS[prov].key);
+      return `<button class="mm-item ${m.id === cur ? 'on' : ''} ${keyOk ? '' : 'nokey'}" data-mm-id="${escapeHtml(m.id)}" role="menuitemradio" aria-checked="${m.id === cur}">
+        <span class="mm-name">${escapeHtml(m.name)}</span><span class="mm-note">${escapeHtml(keyOk ? (m.note || '') : 'キー未設定')}</span>${m.id === cur ? `<i>${icon('check', 14)}</i>` : ''}</button>`;
+    }).join('');
+    mm = document.createElement('div');
+    mm.className = 'model-menu'; mm.setAttribute('role', 'menu');
+    mm.innerHTML = ['groq', 'gemini'].map((p) => `<div class="mm-group"><div class="mm-head">${brandIcon(p, 14)}${PROVIDERS[p].label}</div>${group(p)}</div>`).join('')
+      + `<button class="mm-more" data-mm="more">${icon('settings', 15)}すべてのモデルと設定</button>`;
+    el.querySelector('.pl-head').appendChild(mm);
+    el.querySelector('.model-chip').setAttribute('aria-expanded', 'true');
+    mm.querySelector('.mm-item.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('pointerdown', (e) => { if (mm && !e.target.closest('.model-menu, .model-chip')) closeModelMenu(); });
+  document.addEventListener('keydown', (e) => { if (mm && e.key === 'Escape') closeModelMenu(); });
+
   // ---- events ----
   el.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-pl="close"]')) close();
     if (t.closest('[data-pl="new"]')) { resetChat(); hideHistory(); }
     if (t.closest('[data-pl="history"]')) { histEl.hidden ? showHistory() : hideHistory(); }
-    if (t.closest('.model-chip') || t.closest('[data-setup]')) openSettings(app, 'ai');
+    if (t.closest('[data-setup]') || t.closest('[data-mm="more"]')) { closeModelMenu(); openSettings(app, 'ai'); }
+    const pick = t.closest('[data-mm-id]'); if (pick) { settings.set('model', pick.dataset.mmId); closeModelMenu(); app.toast?.(`モデル: ${prettyName(pick.dataset.mmId)}`); }
+    else if (t.closest('.model-chip')) toggleModelMenu();
     const md = t.closest('[data-mode]'); if (md) setMode(md.dataset.mode);
     const att = t.closest('[data-att]'); if (att) addContext({ lang: att.dataset.att, whole: true });
     const sug = t.closest('[data-sug]'); if (sug) { ta.value = sug.dataset.sug; if (/して$/.test(sug.dataset.sug) && !/説明|見て/.test(sug.dataset.sug)) setMode('edit'); submit(); }
@@ -333,8 +358,8 @@ export function initPilot(app, el) {
   // ---- trace issues ----
   function showIssues(issues, onFixAll) {
     open();
-    if (!issues.length) { addMsg('assistant', `<div class="md"><p>${icon('check', 15)} お手本との大きな違いは見つかりませんでした。いい感じです！</p></div>`); return; }
-    const m = addMsg('assistant', `<div class="issues"><div class="is-head">${icon('ghost', 16)}<b>お手本との違い ${issues.length} 件</b></div>
+    if (!issues.length) { addMsg('assistant', `<div class="md"><p>${icon('check', 15)} トレースモードのコードとの大きな違いは見つかりませんでした。いい感じです！</p></div>`); return; }
+    const m = addMsg('assistant', `<div class="issues"><div class="is-head">${icon('ghost', 16)}<b>トレースモードとの違い ${issues.length} 件</b></div>
       ${issues.map((it, i) => `<div class="issue" data-i="${i}">
         <div class="is-top"><span class="ctx-chip ${it.lang}">${LABEL[it.lang] || it.lang} ${it.line ? it.line + '行目' : ''}</span><b>${escapeHtml(it.title || '')}</b></div>
         <p>${escapeHtml(it.message || '')}</p>

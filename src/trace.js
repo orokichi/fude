@@ -14,18 +14,18 @@ export function initTrace(app, el) {
 
   el.innerHTML = `
     <div class="tr-head">
-      <div class="tr-title">${icon('trace', 16)}<b>お手本</b><span class="tr-prompt"></span></div>
+      <div class="tr-title">${icon('trace', 16)}<b>トレースモード</b><span class="tr-prompt"></span></div>
       <div class="tr-actions">
-        <button class="btn sm ghost-toggle" data-tr="ghost" title="お手本を自分のコードに重ねる">${icon('ghost', 15)}<span>Ghost</span></button>
+        <button class="btn sm ghost-toggle" data-tr="ghost" title="トレースモードのコードを自分のコードに重ねる">${icon('ghost', 15)}<span>Ghost</span></button>
         <button class="btn sm" data-tr="check" title="Codepilot が違いをチェック">${icon('bug', 15)}<span>チェック</span></button>
-        <button class="icon-btn sm" data-tr="regen" title="お手本を作り直す">${icon('refresh', 15)}</button>
+        <button class="icon-btn sm" data-tr="regen" title="トレースモードのコードを作り直す">${icon('refresh', 15)}</button>
         <button class="icon-btn sm" data-tr="exit" title="Trace Mode を終了">${icon('close', 15)}</button>
       </div>
     </div>
     <div class="ed-tabs tr-tabs">${['html', 'css', 'js'].map((l) => `<button data-ttab="${l}"><i class="dot-${l}"></i>${LABEL[l]}<em></em></button>`).join('')}</div>
     <details class="tr-steps" hidden><summary>作り方の流れ</summary><div class="md"></div></details>
     <div class="tr-body">${['html', 'css', 'js'].map((l) => `<div class="tr-pane" data-lang="${l}"></div>`).join('')}
-      <div class="tr-gen" hidden><div class="tr-gen-card"><span class="spinner lg"></span><b>Codepilot がお手本を書いています</b><span class="tr-gen-sub"></span></div></div>
+      <div class="tr-gen" hidden><div class="tr-gen-card"><span class="spinner lg"></span><b>Codepilot がトレースモードのコードを書いています</b><span class="tr-gen-sub"></span></div></div>
     </div>`;
 
   for (const l of ['html', 'css', 'js']) st.refEds[l] = createEditor(el.querySelector(`.tr-pane[data-lang="${l}"]`), { lang: l, readOnly: true });
@@ -55,15 +55,15 @@ export function initTrace(app, el) {
       <div class="modal-head"><h3>${icon('trace')}Trace Mode</h3><button class="icon-btn" data-close>${icon('close')}</button></div>
       <div class="modal-body trace-setup">
         <div class="ts-hero">
-          <div class="ts-illus"><span class="a">お手本</span><span class="arrow">→</span><span class="b">自分で書く</span></div>
-          <p>作りたいサイトを教えてください。Codepilot がお手本のコードを左に用意します。右のエディターで真似して書き、<b>Ghost</b> を押すとお手本が透けて重なり、違うところを教えてくれます。</p>
+          <div class="ts-illus"><span class="a">トレースモード</span><span class="arrow">→</span><span class="b">自分で書く</span></div>
+          <p>作りたいサイトを教えてください。Codepilot がトレースモードのコードを左に用意します。右のエディターで真似して書き、<b>Ghost</b> を押すとトレースモードのコードが透けて重なり、違うところを教えてくれます。</p>
         </div>
         <label>どんなサイトを作る？</label>
         <textarea class="ts-prompt" rows="3" placeholder="例: 猫の写真が並ぶギャラリーで、クリックすると大きく表示される">${escapeHtml(prefill)}</textarea>
         <div class="ts-examples">${EXAMPLES.map((x) => `<button data-ex="${x}">${x}</button>`).join('')}</div>
         <div class="ts-row"><label>難しさ</label><div class="seg">${[['beginner', 'はじめて'], ['basic', '初級'], ['intermediate', '中級']].map(([v, l]) => `<button data-lv="${v}" class="${v === level ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <label class="ts-check"><input type="checkbox" class="ts-fresh" checked> 新しいペンで始める（今のコードは保存されます）</label>
-        <div class="ts-foot"><span class="muted">${icon('model', 14)} ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary" data-go>${icon('spark', 16)}お手本を作る</button></div>
+        <div class="ts-foot"><span class="muted">${icon('model', 14)} ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary" data-go>${icon('spark', 16)}トレースモードを始める</button></div>
       </div>`, { cls: 'w-600' });
     let lv = level;
     m.addEventListener('click', (e) => {
@@ -140,7 +140,7 @@ export function initTrace(app, el) {
       });
       cancelAnimationFrame(raf); live();
       app.setActiveTab('html');
-      app.pilot.note(`<p>${icon('trace', 15)} <b>お手本ができました。</b>左のお手本を見ながら、右のエディターで同じように書いてみましょう。迷ったら <b>Ghost</b> でお手本を重ねたり、<b>チェック</b>で違いを教えてもらえます。</p>`);
+      app.pilot.note(`<p>${icon('trace', 15)} <b>トレースモードの準備ができました。</b>左のコードを見ながら、右のエディターで同じように書いてみましょう。迷ったら <b>Ghost</b> でコードを重ねたり、<b>チェック</b>で違いを教えてもらえます。</p>`);
       if (fresh) app.pen.title = 'Trace: ' + prompt.slice(0, 30);
     } catch (err) {
       if (err.name !== 'AbortError') app.toast(err.message, 'error');
@@ -172,7 +172,7 @@ export function initTrace(app, el) {
       }
     });
     applyGhostOpacity();
-    if (st.ghostOn) { refreshDiff(); app.toast('Ghost: お手本を重ねました。色のついた行がお手本と違うところです'); }
+    if (st.ghostOn) { refreshDiff(); app.toast('Ghost: トレースモードのコードを重ねました。色のついた行が違うところです'); }
     else Object.values(app.editors).forEach((v) => v.markLines([]));
   }
   function applyGhostOpacity() { document.documentElement.style.setProperty('--ghost-op', settings.get('ghostOpacity')); }
@@ -210,9 +210,9 @@ export function initTrace(app, el) {
   async function check() {
     if (!st.ref) return;
     const code = app.currentCode();
-    if (!code.html.trim() && !code.css.trim() && !code.js.trim()) { app.toast('まずは右のエディターでお手本を真似して書いてみましょう'); return; }
+    if (!code.html.trim() && !code.css.trim() && !code.js.trim()) { app.toast('まずは右のエディターでトレースモードのコードを真似して書いてみましょう'); return; }
     app.pilot.open();
-    const wait = app.pilot.note(`<span class="thinking">${icon('bug', 15)}お手本と見比べています…</span>`);
+    const wait = app.pilot.note(`<span class="thinking">${icon('bug', 15)}トレースモードのコードと見比べています…</span>`);
     const numbered = (s) => s.split('\n').map((x, i) => `${String(i + 1).padStart(3)}| ${x}`).join('\n');
     const sys = `あなたは初心者の写経をチェックする先生「Codepilot」です。生徒のコードとお手本を比べ、動作や見た目に影響する「間違い」を最大8個見つけます。\n- 生徒がまだ書いていない部分は「未完成」として最大1件にまとめる。\n- 空白やインデントの違い、コメントの有無は無視する。\n- line は生徒のコードの行番号（左の数字）。\n- 優しい言葉で、答えを全部言わずにヒントを出す。\n必ず次の JSON だけを返す: {"issues":[{"lang":"html|css|js","line":数値,"title":"短い見出し","message":"何が違うか","hint":"直し方のヒント"}]}。${langRule()}`;
     const user = ['html', 'css', 'js'].map((l) => `## ${LABEL[l]}\n### お手本\n${st.ref[l]}\n### 生徒のコード\n${numbered(code[l])}`).join('\n\n');

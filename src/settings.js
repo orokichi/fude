@@ -55,8 +55,8 @@ export const SCHEMA = [
   { key: 'useProxy', section: 'ai', label: 'プロキシ経由で接続', desc: 'ネットワークで直接つながらない時だけオン', type: 'toggle', default: false },
   // trace
   { key: 'ghostOpacity', section: 'trace', label: 'Ghost の透け具合', type: 'range', min: 0.1, max: 0.8, step: 0.05, unit: '', default: 0.35 },
-  { key: 'traceLevel', section: 'trace', label: 'お手本の難しさ', type: 'segment', options: [['beginner', 'はじめて'], ['basic', '初級'], ['intermediate', '中級']], default: 'beginner' },
-  { key: 'traceComments', section: 'trace', label: 'お手本に解説コメントを入れる', type: 'toggle', default: true },
+  { key: 'traceLevel', section: 'trace', label: 'トレースモードの難しさ', type: 'segment', options: [['beginner', 'はじめて'], ['basic', '初級'], ['intermediate', '中級']], default: 'beginner' },
+  { key: 'traceComments', section: 'trace', label: 'トレースモードに解説コメントを入れる', type: 'toggle', default: true },
   { key: 'ghostDiff', section: 'trace', label: 'Ghost 中に違う行をマーク', type: 'toggle', default: true },
 ];
 
