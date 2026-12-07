@@ -616,6 +616,7 @@ body.resizing iframe { pointer-events: none; }
 .btn:hover { border-radius: var(--shape-m); background: var(--surface); }
 .btn:active { transform: scale(.94); border-radius: var(--shape-s); }
 .btn.primary { box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.btn.primary:hover, .btn.primary:active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover { filter: none; border-radius: var(--shape-m); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
 .btn.sm { height: 32px; padding: 0 12px; border-radius: var(--shape-full); }
 .btn.sm:hover { border-radius: var(--shape-s); }
