@@ -19,7 +19,7 @@ const LANGS = [
 const STARTER = {
   title: 'はじめてのペン',
   html: `<main class="card">
-  <h1>こんにちは、Fude！</h1>
+  <h1>こんにちは、Codepilot！</h1>
   <p>左上のエディターで HTML・CSS・JS を書くと、ここにすぐ反映されます。</p>
   <button id="btn">押してみて</button>
 </main>`,
@@ -29,14 +29,14 @@ const STARTER = {
   display: grid;
   place-items: center;
   font-family: system-ui, sans-serif;
-  background: linear-gradient(135deg, #eef2ff, #fdf2f8);
+  background: #f4f4f4;
 }
 
 .card {
   padding: 32px 40px;
   border-radius: 20px;
   background: white;
-  box-shadow: 0 20px 50px rgb(80 60 200 / 0.15);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.08);
   text-align: center;
 }
 
@@ -44,7 +44,7 @@ button {
   padding: 10px 22px;
   border: 0;
   border-radius: 999px;
-  background: #6d4cf6;
+  background: #111;
   color: white;
   font-size: 16px;
   cursor: pointer;
@@ -126,10 +126,10 @@ function encodePen(p) {
 
 function renderPublished(data) {
   const pen = decodePen(data);
-  document.title = (pen?.title || 'Fude Pen') + ' — Fude';
+  document.title = (pen?.title || 'Codepilot Pen') + ' — Codepilot';
   if (!pen) { root.innerHTML = '<div class="pub-error">このリンクは壊れているようです。</div>'; return; }
   root.innerHTML = `<div class="pub"><iframe class="pub-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-popups-to-escape-sandbox" title="${escapeHtml(pen.title)}"></iframe>
-  <a class="pub-badge" href="/#/p/${data}" title="Fude でコードを見る・編集する"><img src="/icon.svg" alt="" width="20" height="20"><span>${escapeHtml(pen.title)}</span><b>コードを見る</b></a></div>`;
+  <a class="pub-badge" href="/#/p/${data}" title="Codepilot でコードを見る・編集する"><img src="/icon.svg" alt="" width="20" height="20"><span>${escapeHtml(pen.title)}</span><b>コードを見る</b></a></div>`;
   root.querySelector('.pub-frame').srcdoc = buildDocument(pen, { hook: false, title: pen.title });
 }
 
@@ -140,12 +140,12 @@ function boot() {
   applyEditorCssVars();
   root.innerHTML = `
   <header class="topbar">
-    <a class="brand" href="/" title="Fude">
-      <img src="/icon.svg" alt="" width="30" height="30"><span>Fude</span>
+    <a class="brand" href="/" title="Codepilot">
+      <img src="/icon.svg" alt="" width="30" height="30"><span>Codepilot</span>
     </a>
     <div class="title-wrap"><input class="pen-title" maxlength="80" spellcheck="false" aria-label="ペンのタイトル"><span class="saved-dot" title="保存状態"></span></div>
     <div class="top-actions">
-      <button class="btn ghost-btn" data-act="pilot" title="Codepilot (Ctrl+I)">${icon('pilot')}<span>Codepilot</span></button>
+      <button class="btn ghost-btn" data-act="pilot" title="AI アシスタント (Ctrl+I)">${icon('pilot')}<span>AI</span></button>
       <button class="btn ghost-btn" data-act="trace" title="Trace Mode">${icon('trace')}<span>Trace Mode</span></button>
       <span class="sep"></span>
       <button class="btn" data-act="run" title="実行 (Ctrl+Enter)">${icon('play')}<span>実行</span></button>
@@ -560,8 +560,10 @@ function applyTheme() {
   const t = settings.get('theme');
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.style.setProperty('--accent', settings.get('accent'));
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#11111a' : '#ffffff');
+  const ac = settings.get('accent');
+  if (ac && ac !== 'mono') { document.documentElement.style.setProperty('--accent', ac); document.documentElement.style.setProperty('--on-accent', '#fff'); }
+  else { document.documentElement.style.removeProperty('--accent'); document.documentElement.style.removeProperty('--on-accent'); }
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
   updateThemeButton();
 }
 function updateThemeButton() {

@@ -26,7 +26,7 @@ export function openSettings(app, startSection = 'appearance') {
     if (s.type === 'segment') ctl = `<div class="seg">${s.options.map(([val, lab]) => `<button data-k="${s.key}" data-v="${val}" class="${String(v) === String(val) ? 'on' : ''}">${lab}</button>`).join('')}</div>`;
     if (s.type === 'select') ctl = `<select data-k="${s.key}">${s.options.map(([val, lab]) => `<option value="${val}" ${v === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>`;
     if (s.type === 'range') ctl = `<div class="range"><input type="range" data-k="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${v}"><output>${fmt(v, s)}</output></div>`;
-    if (s.type === 'swatch') ctl = `<div class="swatches">${s.options.map((c) => `<button data-k="${s.key}" data-v="${c}" class="${v === c ? 'on' : ''}" style="--c:${c}" title="${c}"></button>`).join('')}<label class="sw-custom" title="カスタム"><input type="color" data-k="${s.key}" value="${v}"></label></div>`;
+    if (s.type === 'swatch') ctl = `<div class="swatches">${s.options.map((c) => `<button data-k="${s.key}" data-v="${c}" class="${v === c ? 'on' : ''} ${c === 'mono' ? 'mono' : ''}" style="--c:${c === 'mono' ? 'var(--fg)' : c}" title="${c === 'mono' ? 'モノクロ（黒白）' : c}"></button>`).join('')}<label class="sw-custom" title="カスタム"><input type="color" data-k="${s.key}" value="${v === 'mono' ? '#111111' : v}"></label></div>`;
     if (s.type === 'secret') ctl = `<div class="secret">
         <input type="password" data-k="${s.key}" value="${escapeHtml(v)}" placeholder="gsk_..." autocomplete="off" spellcheck="false">
         <button class="btn sm" data-test>${icon('key', 15)}接続テスト</button>

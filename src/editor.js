@@ -46,7 +46,7 @@ const baseTheme = EditorView.theme({
   '.cm-matchingBracket': { backgroundColor: 'var(--ed-match)', outline: 'none' },
   '.cm-foldPlaceholder': { background: 'var(--surface-3)', border: 'none', color: 'var(--muted)' },
   '.cm-tooltip': { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '10px', boxShadow: 'var(--shadow)', overflow: 'hidden' },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { background: 'var(--accent)', color: '#fff' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { background: 'var(--accent)', color: 'var(--on-accent)' },
   '.cm-panels': { background: 'var(--surface-2)', color: 'var(--fg)' },
   '.cm-searchMatch': { backgroundColor: 'var(--ed-match)' },
   '.cm-highlightSpace': { backgroundImage: 'radial-gradient(circle at 50% 55%, var(--ed-gutter) 12%, transparent 15%)', opacity: '.7' },

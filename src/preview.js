@@ -10,7 +10,7 @@ window.addEventListener('message',function(e){if(e.data&&e.data.__fudeEval){try{
 window.addEventListener('load',function(){parent.postMessage({__fude:1,type:'loaded',args:[]},'*')});
 })();<\/script>`;
 
-export function buildDocument({ html = '', css = '', js = '' }, { hook = true, title = 'Fude Pen' } = {}) {
+export function buildDocument({ html = '', css = '', js = '' }, { hook = true, title = 'Codepilot Pen' } = {}) {
   const hasHtmlTag = /<html[\s>]/i.test(html);
   const style = `<style>\n${css}\n</style>`;
   const script = `<script>\n${js.replace(/<\/script>/gi, '<\\/script>')}\n<\/script>`;

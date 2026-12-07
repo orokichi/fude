@@ -12,8 +12,8 @@ export const SECTIONS = [
 export const SCHEMA = [
   // appearance
   { key: 'theme', section: 'appearance', label: 'テーマ', desc: 'ライト・ダーク・システムに合わせて自動', type: 'segment', options: [['light', 'ライト'], ['dark', 'ダーク'], ['auto', '自動']], default: 'auto' },
-  { key: 'accent', section: 'appearance', label: 'アクセントカラー', desc: 'ボタンや選択色に使われる色', type: 'swatch', options: ['#6d4cf6', '#2563eb', '#0d9488', '#16a34a', '#ea580c', '#e11d48', '#db2777', '#475569'], default: '#6d4cf6' },
-  { key: 'editorTheme', section: 'appearance', label: 'エディターの配色', desc: 'シンタックスハイライトの色テーマ', type: 'select', options: [['fude', 'Fude（標準）'], ['midnight', 'Midnight'], ['forest', 'Forest'], ['paper', 'Paper'], ['contrast', 'ハイコントラスト']], default: 'fude' },
+  { key: 'accent', section: 'appearance', label: 'アクセントカラー', desc: 'ボタンや選択色に使われる色', type: 'swatch', options: ['mono', '#2563eb', '#0d9488', '#16a34a', '#ea580c', '#e11d48', '#6d4cf6', '#475569'], default: 'mono' },
+  { key: 'editorTheme', section: 'appearance', label: 'エディターの配色', desc: 'シンタックスハイライトの色テーマ', type: 'select', options: [['mono', 'モノクロ（標準）'], ['fude', 'カラー'], ['midnight', 'Midnight'], ['forest', 'Forest'], ['paper', 'Paper'], ['contrast', 'ハイコントラスト']], default: 'mono' },
   { key: 'uiDensity', section: 'appearance', label: 'UIの密度', desc: 'ヘッダーやパネルの余白', type: 'segment', options: [['compact', 'コンパクト'], ['normal', '標準'], ['comfy', 'ゆったり']], default: 'normal' },
   { key: 'layout', section: 'appearance', label: 'レイアウト', desc: 'エディターとプレビューの配置', type: 'segment', options: [['top', '上にエディター'], ['left', '左にエディター'], ['right', '右にエディター']], default: 'top' },
   { key: 'editorArrange', section: 'appearance', label: 'エディターの並べ方', desc: '3つを並べるか、タブで切り替えるか', type: 'segment', options: [['columns', '並べる'], ['tabs', 'タブ']], default: 'columns' },
@@ -60,6 +60,12 @@ export const SCHEMA = [
 const KEY = 'fude.settings';
 const defaults = Object.fromEntries(SCHEMA.map((s) => [s.key, s.default]));
 let state = { ...defaults, ...safeParse(localStorage.getItem(KEY)) };
+if (!state.v2) { // v2: monochrome rebrand
+  if (state.accent === '#6d4cf6') state.accent = 'mono';
+  if (state.editorTheme === 'fude') state.editorTheme = 'mono';
+  state.v2 = true;
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
 const listeners = new Set();
 
 function safeParse(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
