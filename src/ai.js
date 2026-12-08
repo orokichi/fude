@@ -14,6 +14,7 @@ export const CURATED = [
   { id: 'gemini-4-hydrogen', vendor: 'Google', provider: 'gemini', tags: ['高速'], ctx: 1048576, note: '普段使いに速い' },
   { id: 'gemini-3.8-flash', vendor: 'Google', provider: 'gemini', tags: ['前世代'], ctx: 1048576, note: 'バランス型' },
   { id: 'gemini-3.5-flash-lite', vendor: 'Google', provider: 'gemini', tags: ['軽量', '低コスト'], ctx: 1048576, note: '軽い質問に' },
+  { id: 'arena:coding-router-preview', vendor: 'Arena', provider: 'arena', tags: ['おすすめ', '自動選択'], note: 'Arena が質問ごとに最適なモデルを選ぶ' },
   { id: 'openai/gpt-oss-safeguard-20b', vendor: 'OpenAI', tags: ['安全'], speed: 1000, ctx: 131072, note: '安全性チェック向け' },
 ];
 
@@ -22,6 +23,7 @@ const NAME_OVERRIDE = { 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite', 'opena
 
 /** "openai/gpt-oss-120b" -> "GPT OSS 120B" */
 export function prettyName(id) {
+  if (/^arena:/.test(id || '')) { const r = id.slice(6); if (r === 'coding-router-preview') return 'Arena Router'; id = r.replace(/(\d)-(\d)/g, '$1.$2'); }
   if (NAME_OVERRIDE[id]) return NAME_OVERRIDE[id];
   const base = id.split('/').pop();
   return base.split(/[-_]/).filter(Boolean).map((t) => {
@@ -39,27 +41,36 @@ export function prettyName(id) {
 
 const NON_CHAT = /(whisper|orpheus|tts|guard-2|prompt-guard|playai|distil)/i;
 
-export const providerOf = (id) => (/^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
+export const providerOf = (id) => (/^arena:/.test(id || '') ? 'arena' : /^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
 export const PROVIDERS = {
   groq: { label: 'Groq', key: 'groqKey', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
+  arena: { label: 'Arena', key: 'arenaKey', base: 'https://api.arena.ai/v1', keyUrl: 'https://platform.arena.ai/dashboard' },
   gemini: { label: 'Gemini', key: 'geminiKey', base: 'https://generativelanguage.googleapis.com/v1beta', keyUrl: 'https://aistudio.google.com/apikey' },
 };
 /** Is there a key for the provider of the given (or current) model? */
 export function hasKey(model) { return !!settings.get(PROVIDERS[providerOf(model || settings.get('model'))].key); }
-export const anyKey = () => !!(settings.get('groqKey') || settings.get('geminiKey'));
+export const anyKey = () => !!(settings.get('groqKey') || settings.get('geminiKey') || settings.get('arenaKey'));
 export function missingKeyMessage(model) { return `先に ${PROVIDERS[providerOf(model || settings.get('model'))].label} API キーを設定してください`; }
 
 export function modelList() {
   const live = JSON.parse(localStorage.getItem('fude.liveModels') || 'null');
   const list = CURATED.map((m) => {
     const prov = m.provider || 'groq';
-    const available = prov === 'gemini' ? (settings.get('geminiKey') ? true : null) : (live ? live.includes(m.id) : null);
+    const available = prov === 'gemini' ? (settings.get('geminiKey') ? true : null) : prov === 'arena' ? (settings.get('arenaKey') ? true : null) : (live ? live.includes(m.id) : null);
     return { ...m, provider: prov, name: prettyName(m.id), available };
   });
   if (live) {
     for (const id of live) {
       if (NON_CHAT.test(id) || list.find((m) => m.id === id)) continue;
       list.push({ id, name: prettyName(id), vendor: id.includes('/') ? id.split('/')[0] : 'Groq', tags: ['新着'], note: 'アカウントで利用可能', available: true });
+    }
+  }
+  const arena = JSON.parse(localStorage.getItem('fude.arenaModels') || 'null');
+  if (arena && settings.get('arenaKey')) {
+    for (const raw of arena) {
+      const id = 'arena:' + raw;
+      if (list.find((m) => m.id === id)) continue;
+      list.push({ id, provider: 'arena', name: prettyName(id), vendor: 'Arena', tags: ['Arena'], note: 'Arena API 経由', available: true });
     }
   }
   return list;
@@ -85,14 +96,14 @@ async function groqFetch(path, init, provider = 'groq') {
   const direct = () => fetch(P.base + path, { ...init, headers });
   const proxy = () => fetch(`/api/groq?provider=${provider}&path=` + encodeURIComponent(path), { ...init, headers: { ...headers, 'x-groq-key': key } });
   let res;
-  if (settings.get('useProxy')) res = await proxy();
+  if (settings.get('useProxy') || provider === 'arena') res = await proxy(); // Arena: browser CORS not allowed
   else {
     try { res = await direct(); } catch (e) { if (init?.signal?.aborted) throw e; res = await proxy(); }
   }
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try { const j = await res.json(); msg = j.error?.message || msg; } catch {}
-    if (res.status === 401 || res.status === 403 || /API key not valid|ACCESS_TOKEN_TYPE/i.test(msg)) msg = provider === 'gemini' ? 'Gemini API キーが使えません。AQ. で始まるキーを AI Studio からそのままコピーしてください（' + res.status + '）' : 'API キーが正しくありません（401）';
+    if (res.status === 401 || res.status === 403 || /API key not valid|ACCESS_TOKEN_TYPE/i.test(msg)) msg = provider === 'arena' ? 'Arena API キーが正しくありません（' + res.status + '）' : provider === 'gemini' ? 'Gemini API キーが使えません。AQ. で始まるキーを AI Studio からそのままコピーしてください（' + res.status + '）' : 'API キーが正しくありません（401）';
     if (res.status === 429) msg = 'レート制限に達しました。少し待ってから試してください（429）';
     throw new Error(msg);
   }
@@ -151,6 +162,14 @@ async function streamGemini(messages, { onDelta, onThinking, signal, model, temp
   return text;
 }
 
+export async function refreshArenaModels() {
+  const res = await groqFetch('/models', { method: 'GET' }, 'arena');
+  const j = await res.json();
+  const ids = (j.data || []).map((m) => m.id).filter((id) => id && !NON_CHAT.test(id) && !/embed|image|audio|tts|whisper/i.test(id));
+  localStorage.setItem('fude.arenaModels', JSON.stringify(ids));
+  return ids;
+}
+
 export async function refreshModels() {
   const res = await groqFetch('/models', { method: 'GET' });
   const j = await res.json();
@@ -166,9 +185,11 @@ export async function streamChat(messages, { onDelta, onThinking, signal, model,
   model = model || settings.get('model');
   const provider = providerOf(model);
   if (provider === 'gemini') return streamGemini(messages, { onDelta, onThinking, signal, model, temperature, json });
-  const body = { model, messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_completion_tokens: 16384 };
-  if (/gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
-  if (/qwen3/.test(model)) body.reasoning_format = 'parsed';
+  const body = provider === 'arena'
+    ? { model: model.replace(/^arena:/, ''), messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_tokens: 16384 }
+    : { model, messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_completion_tokens: 16384 };
+  if (provider === 'groq' && /gpt-oss/.test(model)) body.reasoning_effort = settings.get('reasoning');
+  if (provider === 'groq' && /qwen3/.test(model)) body.reasoning_format = 'parsed';
   if (json) body.response_format = { type: 'json_object' };
   const res = await groqFetch('/chat/completions', { method: 'POST', body: JSON.stringify(body), signal }, provider);
   const reader = res.body.getReader();
@@ -188,7 +209,7 @@ export async function streamChat(messages, { onDelta, onThinking, signal, model,
       try {
         const j = JSON.parse(data);
         const d = j.choices?.[0]?.delta || {};
-        if (d.reasoning && !thinking) { thinking = true; onThinking?.(true); }
+        if ((d.reasoning || d.reasoning_content) && !thinking) { thinking = true; onThinking?.(true); }
         if (d.content) {
           if (thinking) { thinking = false; onThinking?.(false); }
           text += d.content;

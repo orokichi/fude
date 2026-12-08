@@ -69,11 +69,11 @@ export function initPilot(app, el) {
       <h3>Codepilot</h3>
       <p>コードを選択して質問したり、AI にそのまま編集させたりできます。編集はエディターにリアルタイムで反映されます。</p>
       ${keyOk ? `<div class="pl-suggest">${['このコードを説明して', 'スマホでも見やすくして', 'ダークモードに対応して', 'バグがないか見て', 'アニメーションを加えて'].map((s) => `<button data-sug="${s}">${s}</button>`).join('')}</div>`
-        : `<div class="pl-setup"><b>${icon('key', 16)}まずは API キーを設定</b><span>Groq（GPT OSS 120B など）か Gemini のキーを無料で発行できます。今のモデル: ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary sm" data-setup>キーを設定する</button></div>`}
+        : `<div class="pl-setup"><b>${icon('key', 16)}まずは API キーを設定</b><span>Groq（GPT OSS 120B など）・Gemini・Arena のキーを無料で発行できます。今のモデル: ${escapeHtml(prettyName(settings.get('model')))}</span><button class="btn primary sm" data-setup>キーを設定する</button></div>`}
     </div>`;
   }
   emptyState();
-  settings.on((k) => { if (['groqKey', 'geminiKey', 'model', '*'].includes(k)) emptyState(); });
+  settings.on((k) => { if (['groqKey', 'geminiKey', 'arenaKey', 'model', '*'].includes(k)) emptyState(); });
 
   // ---- open / close ----
   function open() { if (!navigator.onLine) { app.toast('オフラインのため AI は使えません'); return; } el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
@@ -117,7 +117,7 @@ export function initPilot(app, el) {
     }).join('');
     mm = document.createElement('div');
     mm.className = 'model-menu'; mm.setAttribute('role', 'menu');
-    mm.innerHTML = ['groq', 'gemini'].map((p) => `<div class="mm-group"><div class="mm-head">${brandIcon(p, 14)}${PROVIDERS[p].label}</div>${group(p)}</div>`).join('')
+    mm.innerHTML = ['groq', 'gemini', 'arena'].filter((p) => p !== 'arena' || settings.get('arenaKey')).map((p) => `<div class="mm-group"><div class="mm-head">${brandIcon(p, 14)}${PROVIDERS[p].label}</div>${group(p)}</div>`).join('')
       + `<button class="mm-more" data-mm="more">${icon('settings', 15)}すべてのモデルと設定</button>`;
     el.querySelector('.pl-head').appendChild(mm);
     el.querySelector('.model-chip').setAttribute('aria-expanded', 'true');

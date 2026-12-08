@@ -46,6 +46,7 @@ export const SCHEMA = [
   { key: 'previewBg', section: 'preview', label: 'プレビューの背景', type: 'segment', options: [['white', '白'], ['checker', 'チェッカー'], ['theme', 'テーマ色']], default: 'white' },
   // ai
   { key: 'groqKey', section: 'ai', label: 'Groq Console API キー', desc: 'console.groq.com/keys で発行。このブラウザ内だけに保存されます', type: 'secret', default: '' },
+  { key: 'arenaKey', section: 'ai', label: 'Arena API キー', desc: 'platform.arena.ai の Keys で発行（Arena API、招待制プレビュー）。このブラウザ内だけに保存されます', type: 'secret', default: '' },
   { key: 'geminiKey', section: 'ai', label: 'Gemini API キー', desc: 'aistudio.google.com/apikey で発行（「AQ.」で始まるキー）。このブラウザ内だけに保存されます', type: 'secret', default: '' },
   { key: 'model', section: 'ai', label: 'AI モデル', type: 'model', default: 'openai/gpt-oss-120b' },
   { key: 'reasoning', section: 'ai', label: '推論の深さ', desc: 'GPT OSS などの推論モデルで使われます', type: 'segment', options: [['low', '速い'], ['medium', '標準'], ['high', 'じっくり']], default: 'low' },
@@ -82,8 +83,8 @@ export const settings = {
     listeners.forEach((fn) => fn(k, v));
   },
   reset() {
-    const key = state.groqKey, gkey = state.geminiKey;
-    state = { ...defaults, groqKey: key, geminiKey: gkey };
+    const key = state.groqKey, gkey = state.geminiKey, akey = state.arenaKey;
+    state = { ...defaults, groqKey: key, geminiKey: gkey, arenaKey: akey };
     localStorage.setItem(KEY, JSON.stringify(state));
     listeners.forEach((fn) => fn('*'));
   },
