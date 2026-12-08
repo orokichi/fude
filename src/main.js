@@ -2,7 +2,8 @@ import * as fs from './storage.js';
 import './styles.css';
 import LZString from 'lz-string';
 import { settings } from './settings.js';
-import { icon } from './icons.js';
+import { icon, brandIcon } from './icons.js';
+import { initLaptop } from './laptop.js';
 import { createEditor, applyEditorCssVars } from './editor.js';
 import { indentSelection } from '@codemirror/commands';
 import { buildDocument, DEVICES, escapeHtml } from './preview.js';
@@ -164,6 +165,7 @@ function boot() {
       <button class="icon-btn wco-only" data-act="console" title="コンソール表示切替">${icon('terminal')}</button>
       <button class="icon-btn wco-only" data-act="format" title="整形">${icon('format')}</button>
       <button class="icon-btn" data-act="theme" title="テーマ切替"></button>
+      <button class="icon-btn" data-act="palette" title="コマンド (Ctrl+K)">${icon('search')}</button>
       <button class="icon-btn" data-act="settings" title="設定 (Ctrl+,)">${icon('settings')}</button>
       <button class="user-btn" data-act="user" title="@${escapeHtml(app.user?.login || '')}"><img src="${escapeHtml(app.user?.avatar || '/icon.svg')}" alt="" width="28" height="28"></button>
     </div>
@@ -268,6 +270,8 @@ function boot() {
   window.addEventListener('online', () => { netState(); toast('オンラインに戻りました'); });
   window.addEventListener('offline', () => { netState(); toast('オフラインです。AI 機能は使えませんが、編集とトレースは続けられます'); });
   app.trace.restore();
+  app.formatEditor = formatEditor;
+  app.laptop = initLaptop(app, root, { icon, settings, brandIcon });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); });
   new ResizeObserver(() => fitDevice()).observe(viewport);
   window.addEventListener('keydown', globalKeys);
@@ -574,6 +578,7 @@ function wireTopbar() {
     if (a === 'new') { persist(true); loadPen(newPen({ title: '無題のペン', html: '', css: '', js: '' })); toast('新しいペンを作りました'); }
     if (a === 'theme') { const order = ['light', 'dark', 'auto']; settings.set('theme', order[(order.indexOf(settings.get('theme')) + 1) % 3]); toast('テーマ: ' + { light: 'ライト', dark: 'ダーク', auto: '自動' }[settings.get('theme')]); }
     if (a === 'settings') openSettings(app);
+    if (a === 'palette') app.openPalette?.();
     if (a === 'pilot') app.pilot.toggle();
     if (a === 'trace') app.trace.start();
     if (a === 'layout') { const o = ['top', 'left', 'right']; const n = o[(o.indexOf(settings.get('layout')) + 1) % 3]; settings.set('layout', n); b.innerHTML = icon({ top: 'layoutTop', left: 'layoutLeft', right: 'layoutRight' }[n]); }
