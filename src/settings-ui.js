@@ -1,5 +1,6 @@
 import { SCHEMA, SECTIONS, settings } from './settings.js';
 import * as localai from './localai.js';
+import * as localllm from './localllm.js';
 import { modelList, refreshModels, refreshArenaModels, testGemini, prettyName, PROVIDERS, providerOf, geminiKeyKind } from './ai.js';
 import { escapeHtml } from './preview.js';
 import { brandIcon } from './icons.js';
@@ -73,7 +74,9 @@ export function openSettings(app, startSection = 'appearance') {
   function betaPanel() {
     const dl = localai.isDownloaded();
     return `<div class="set-row col" data-row="localai"><div class="set-label"><b>軽量ローカル AI</b><span>多言語の検索用モデル（約 ${localai.MODEL_MB} MB）。一度ダウンロードすると端末に保存され、オフラインでも使えます</span></div>
-      <div class="set-ctl lai">${dl ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm danger" data-lai="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-lai="get">${icon('download', 15)}ダウンロード（約 ${localai.MODEL_MB} MB）</button>`}<div class="lai-bar" hidden><i></i></div></div></div>`;
+      <div class="set-ctl lai">${dl ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm danger" data-lai="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-lai="get">${icon('download', 15)}ダウンロード（約 ${localai.MODEL_MB} MB）</button>`}<div class="lai-bar" hidden><i></i></div></div></div>
+    <div class="set-row col" data-row="localllm"><div class="set-label"><b>ローカル Codepilot（オフライン）<em class="beta-tag">NEW</em></b><span>コード特化のいちばん軽いモデル（Qwen2.5 Coder 0.5B、${localllm.SIZE_LABEL}）。オフラインの Chromebook でも Codepilot との会話と、選択して使う「質問・編集」が使えます。WebGPU があれば高速に動きます</span></div>
+      <div class="set-ctl lai">${localllm.isDownloaded() ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm" data-llm="use">${icon('spark', 15)}このモデルを使う</button><button class="btn sm danger" data-llm="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-llm="get">${icon('download', 15)}ダウンロード（${localllm.SIZE_LABEL}）</button>`}<div class="lai-bar llm-bar" hidden><i></i></div></div></div>`;
   }
 
   function dataPanel() {
@@ -98,6 +101,20 @@ export function openSettings(app, startSection = 'appearance') {
   el.querySelector('.set-search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
 
   body.addEventListener('click', async (e) => {
+    const llm = e.target.closest('[data-llm]');
+    if (llm?.dataset.llm === 'get') {
+      if (!navigator.onLine) { app.toast('ダウンロードにはインターネット接続が必要です', 'error'); return; }
+      llm.disabled = true; llm.innerHTML = '<span class="spinner"></span> 準備中…';
+      const bar = body.querySelector('.llm-bar'); bar.hidden = false;
+      try {
+        await localllm.load((p) => { bar.firstElementChild.style.width = Math.round(p * 100) + '%'; llm.textContent = `ダウンロード中 ${Math.round(p * 100)}%`; });
+        await app.syncLocalAi?.();
+        app.toast('ローカル Codepilot の準備ができました。オフラインでも使えます');
+      } catch (err) { app.toast('ダウンロードに失敗しました: ' + err.message, 'error'); }
+      render(); return;
+    }
+    if (llm?.dataset.llm === 'use') { settings.set('model', localllm.MODEL_ID); app.toast('Codepilot のモデルを Qwen2.5 Coder 0.5B（ローカル）にしました'); return; }
+    if (llm?.dataset.llm === 'remove') { await localllm.remove(); if (settings.get('model') === localllm.MODEL_ID) settings.set('model', 'openai/gpt-oss-120b'); await app.syncLocalAi?.(); app.toast('ローカル Codepilot を削除しました'); render(); return; }
     const lai = e.target.closest('[data-lai]');
     if (lai?.dataset.lai === 'get') {
       if (!navigator.onLine) { app.toast('ダウンロードにはインターネット接続が必要です', 'error'); return; }

@@ -1,4 +1,8 @@
 import { settings } from './settings.js';
+import * as localllm from './localllm.js';
+
+/** Offline Codepilot (ChromeOS beta) can be used: downloaded and beta enabled. */
+export const localReady = () => localllm.isDownloaded() && document.documentElement.classList.contains('cros-beta');
 
 // Curated Groq chat models (from console.groq.com/docs/models, Dec 2026)
 export const CURATED = [
@@ -19,7 +23,7 @@ export const CURATED = [
 ];
 
 const SPECIAL = { gemini: 'Gemini', flash: 'Flash', pro: 'Pro', carbon: 'Carbon', neon: 'Neon', hydrogen: 'Hydrogen', gpt: 'GPT', oss: 'OSS', llama: 'Llama', qwen: 'Qwen', minimax: 'MiniMax', kimi: 'Kimi', mixtral: 'Mixtral', gemma: 'Gemma', deepseek: 'DeepSeek', compound: 'Compound', groq: 'Groq', ai: 'AI', instruct: 'Instruct', instant: 'Instant', versatile: 'Versatile', mini: 'Mini', safeguard: 'Safeguard', muse: 'Muse', spark: 'Spark', open: 'Open', maverick: 'Maverick', scout: 'Scout', allam: 'ALLaM' };
-const NAME_OVERRIDE = { 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite', 'openai/gpt-oss-safeguard-20b': 'Safety GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B', 'minimaxai/minimax-m2.7': 'MiniMax M2.7' };
+const NAME_OVERRIDE = { 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite', 'openai/gpt-oss-safeguard-20b': 'Safety GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B', 'local:qwen2.5-coder-0.5b': 'Qwen2.5 Coder 0.5B', 'minimaxai/minimax-m2.7': 'MiniMax M2.7' };
 
 /** "openai/gpt-oss-120b" -> "GPT OSS 120B" */
 export function prettyName(id) {
@@ -41,16 +45,21 @@ export function prettyName(id) {
 
 const NON_CHAT = /(whisper|orpheus|tts|guard-2|prompt-guard|playai|distil)/i;
 
-export const providerOf = (id) => (/^arena:/.test(id || '') ? 'arena' : /^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
+export const providerOf = (id) => (/^local:/.test(id || '') ? 'local' : /^arena:/.test(id || '') ? 'arena' : /^(models\/)?gemini/.test(id || '') ? 'gemini' : 'groq');
 export const PROVIDERS = {
   groq: { label: 'Groq', key: 'groqKey', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
   arena: { label: 'Arena', key: 'arenaKey', base: 'https://api.arena.ai/v1', keyUrl: 'https://platform.arena.ai/dashboard' },
+  local: { label: 'ローカル', key: null },
   gemini: { label: 'Gemini', key: 'geminiKey', base: 'https://generativelanguage.googleapis.com/v1beta', keyUrl: 'https://aistudio.google.com/apikey' },
 };
 /** Is there a key for the provider of the given (or current) model? */
-export function hasKey(model) { return !!settings.get(PROVIDERS[providerOf(model || settings.get('model'))].key); }
-export const anyKey = () => !!(settings.get('groqKey') || settings.get('geminiKey') || settings.get('arenaKey'));
-export function missingKeyMessage(model) { return `先に ${PROVIDERS[providerOf(model || settings.get('model'))].label} API キーを設定してください`; }
+export function hasKey(model) {
+  const p = providerOf(model || settings.get('model'));
+  if (p === 'local' || !navigator.onLine) return localReady();
+  return !!settings.get(PROVIDERS[p].key);
+}
+export const anyKey = () => localReady() || !!(settings.get('groqKey') || settings.get('geminiKey') || settings.get('arenaKey'));
+export function missingKeyMessage(model) { if (providerOf(model || settings.get('model')) === 'local' || !navigator.onLine) return 'オフラインで使うには、設定 → ベータ版 からローカル Codepilot をダウンロードしてください'; return `先に ${PROVIDERS[providerOf(model || settings.get('model'))].label} API キーを設定してください`; }
 
 export function modelList() {
   const live = JSON.parse(localStorage.getItem('fude.liveModels') || 'null');
@@ -73,6 +82,7 @@ export function modelList() {
       list.push({ id, provider: 'arena', name: prettyName(id), vendor: 'Arena', tags: ['Arena'], note: 'Arena API 経由', available: true });
     }
   }
+  if (localReady()) list.unshift({ id: localllm.MODEL_ID, provider: 'local', name: 'Qwen2.5 Coder 0.5B', vendor: 'ローカル', tags: ['オフライン', 'ベータ'], note: 'この端末の中で動く。ネットなしで使える', available: true });
   return list;
 }
 
@@ -183,7 +193,9 @@ export async function refreshModels() {
  */
 export async function streamChat(messages, { onDelta, onThinking, signal, model, temperature, json } = {}) {
   model = model || settings.get('model');
+  if (!navigator.onLine && localReady()) model = localllm.MODEL_ID;
   const provider = providerOf(model);
+  if (provider === 'local') return localllm.stream(messages, { onDelta, signal, temperature });
   if (provider === 'gemini') return streamGemini(messages, { onDelta, onThinking, signal, model, temperature, json });
   const body = provider === 'arena'
     ? { model: model.replace(/^arena:/, ''), messages, stream: true, temperature: temperature ?? settings.get('temperature'), max_tokens: 16384 }

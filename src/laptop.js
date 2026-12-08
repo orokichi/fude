@@ -3,9 +3,7 @@ import { escapeHtml } from './preview.js';
 import { modelList, prettyName, providerOf, PROVIDERS } from './ai.js';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-import { isChromeOS } from './beta.js';
-const CROS = isChromeOS();
-export const kbd = (s) => (CROS && s === 'Ctrl+K') ? '<kbd class="k-search" title="検索キー">🔍</kbd>' : s.split('+').map((k) => `<kbd>${({ Ctrl: MAC ? '⌘' : 'Ctrl', Shift: MAC ? '⇧' : 'Shift', Alt: MAC ? '⌥' : 'Alt', Enter: '↵' })[k] || k}</kbd>`).join('');
+export const kbd = (s) => s.split('+').map((k) => `<kbd>${({ Ctrl: MAC ? '⌘' : 'Ctrl', Shift: MAC ? '⇧' : 'Shift', Alt: MAC ? '⌥' : 'Alt', Enter: '↵' })[k] || k}</kbd>`).join('');
 
 export function initLaptop(app, root, { icon, settings, brandIcon }) {
   // ---------- status bar ----------
@@ -15,7 +13,7 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
     <div class="sb-l">
       <span class="sb-item sb-net"><i></i><span></span></span>
       <span class="sb-item sb-save"></span>
-      <button class="sb-item sb-btn" data-sb-act="palette">${icon('search', 13)}<span>コマンド</span>${kbd('Ctrl+K')}</button>
+      <button class="sb-item sb-btn" data-sb-act="palette">${icon('search', 13)}<span>コマンド</span>${kbd('Esc')}</button>
     </div>
     <div class="sb-r">
       <span class="sb-item sb-pos"></span>
@@ -156,17 +154,16 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.shiftKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); pal ? pal.querySelector('input').focus() : openPalette(); }
-    if (e.key === 'Meta') { metaAlone = !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey; return; }
-    metaAlone = false;
+    if (e.key === 'Escape' && !mod && !e.shiftKey && !e.altKey && !pal && escFree(e)) { e.preventDefault(); openPalette(); return; }
     if (e.altKey && !mod && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); const l = ['html', 'css', 'js'][+e.key - 1]; app.setActiveTab(l); app.editors[l].focus(); }
   }, true);
-  // Chromebook: tapping the Search (🔍 / Launcher) key alone opens the palette
-  let metaAlone = false;
-  addEventListener('keyup', (e) => {
-    if (CROS && e.key === 'Meta' && metaAlone) { metaAlone = false; e.preventDefault(); pal ? pal.querySelector('input').focus() : openPalette(); }
-    else if (e.key === 'Meta') metaAlone = false;
-  }, true);
-  addEventListener('pointerdown', () => { metaAlone = false; }, true);
+  // Esc opens the palette only when nothing else wants it (dialogs, menus, autocomplete, focus mode, Vim)
+  function escFree(e) {
+    if (e.defaultPrevented || app.focusLang || settings.get('keymap') === 'vim') return false;
+    if (document.querySelector('.modal-wrap, .model-menu, .cm-tooltip-autocomplete, .cm-panel.cm-search')) return false;
+    const b = document.querySelector('.sel-bubble'); if (b && !b.hidden) return false;
+    return true;
+  }
 
   // ---------- hover tooltips (title → styled tip with shortcut keys) ----------
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);

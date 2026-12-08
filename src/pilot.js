@@ -1,4 +1,4 @@
-import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage, providerOf, modelList, PROVIDERS } from './ai.js';
+import { streamChat, parseBlocks, normLang, prettyName, langRule, hasKey, missingKeyMessage, providerOf, modelList, PROVIDERS, localReady } from './ai.js';
 import { brandIcon } from './icons.js';
 import { renderMarkdown } from './md.js';
 import { escapeHtml } from './preview.js';
@@ -76,7 +76,7 @@ export function initPilot(app, el) {
   settings.on((k) => { if (['groqKey', 'geminiKey', 'arenaKey', 'model', '*'].includes(k)) emptyState(); });
 
   // ---- open / close ----
-  function open() { if (!navigator.onLine) { app.toast('オフラインのため AI は使えません'); return; } el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
+  function open() { if (!navigator.onLine && !localReady()) { app.toast('オフラインのため AI は使えません'); return; } el.hidden = false; resizer.hidden = false; shell.classList.add('pilot-open'); emptyState(); app.applyLayout(); }
   function close() { el.hidden = true; resizer.hidden = true; shell.classList.remove('pilot-open'); app.applyLayout(); }
   function toggle() { el.hidden ? (open(), ta.focus()) : close(); }
   function setMode(m) {
@@ -117,7 +117,7 @@ export function initPilot(app, el) {
     }).join('');
     mm = document.createElement('div');
     mm.className = 'model-menu'; mm.setAttribute('role', 'menu');
-    mm.innerHTML = ['groq', 'gemini', 'arena'].filter((p) => p !== 'arena' || settings.get('arenaKey')).map((p) => `<div class="mm-group"><div class="mm-head">${brandIcon(p, 14)}${PROVIDERS[p].label}</div>${group(p)}</div>`).join('')
+    mm.innerHTML = ['local', 'groq', 'gemini', 'arena'].filter((p) => (p !== 'arena' || settings.get('arenaKey')) && (p !== 'local' || localReady()) && (p === 'local' || navigator.onLine)).map((p) => `<div class="mm-group"><div class="mm-head">${brandIcon(p, 14)}${PROVIDERS[p].label}</div>${group(p)}</div>`).join('')
       + `<button class="mm-more" data-mm="more">${icon('settings', 15)}すべてのモデルと設定</button>`;
     el.querySelector('.pl-head').appendChild(mm);
     el.querySelector('.model-chip').setAttribute('aria-expanded', 'true');

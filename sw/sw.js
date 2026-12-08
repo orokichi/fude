@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Local AI runtime (transformers.js + wasm from jsDelivr): cache first so it works offline
-  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('@huggingface/transformers')) {
+  if (url.hostname === 'cdn.jsdelivr.net' && /@huggingface\/transformers|onnxruntime/.test(url.pathname)) {
     e.respondWith(caches.open(RUNTIME).then((c) => c.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }))));
     return;
   }

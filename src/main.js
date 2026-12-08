@@ -166,7 +166,7 @@ function boot() {
       <button class="icon-btn wco-only" data-act="console" title="コンソール表示切替">${icon('terminal')}</button>
       <button class="icon-btn wco-only" data-act="format" title="整形">${icon('format')}</button>
       <button class="icon-btn" data-act="theme" title="テーマ切替"></button>
-      <button class="icon-btn" data-act="palette" title="コマンド (Ctrl+K)">${icon('search')}</button>
+      <button class="icon-btn" data-act="palette" title="コマンド (Esc)">${icon('search')}</button>
       <button class="icon-btn" data-act="settings" title="設定 (Ctrl+,)">${icon('settings')}</button>
       <button class="user-btn" data-act="user" title="@${escapeHtml(app.user?.login || '')}"><img src="${escapeHtml(app.user?.avatar || '/icon.svg')}" alt="" width="28" height="28"></button>
     </div>
@@ -269,11 +269,12 @@ function boot() {
   };
   netState();
   window.addEventListener('online', () => { netState(); toast('オンラインに戻りました'); });
-  window.addEventListener('offline', () => { netState(); toast('オフラインです。AI 機能は使えませんが、編集とトレースは続けられます'); });
+  window.addEventListener('offline', () => { netState(); toast(document.documentElement.classList.contains('local-ai') ? 'オフラインです。ローカル Codepilot に切り替えました' : 'オフラインです。AI 機能は使えませんが、編集とトレースは続けられます'); });
   app.trace.restore();
   app.formatEditor = formatEditor;
   app.laptop = initLaptop(app, root, { icon, settings, brandIcon });
-  initBeta(app);
+  initBeta(app).then(() => app.syncLocalAi?.());
+  app.syncLocalAi = async () => { const { localReady } = await import('./ai.js'); document.documentElement.classList.toggle('local-ai', localReady()); };
   app.listPens = () => Object.values(loadPens()).sort((a, b) => b.updated - a.updated);
   app.openPen = (id) => { const p = loadPens()[id]; if (p) { persist(true); loadPen(p); toast(`「${p.title}」を開きました`); } };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); });

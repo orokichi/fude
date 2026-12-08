@@ -11,7 +11,7 @@ export const SECTIONS = [
 ];
 
 export const SCHEMA = [
-  { key: 'betaLocalSearch', section: 'beta', label: 'ローカル AI で検索を強化', desc: 'コマンドパレット（🔍 / Ctrl+K）で、言葉の意味が近いコマンド・ペン・トレースも見つけます。AI はこの端末の中だけで動き、オフラインでも使えます', type: 'toggle', default: false },
+  { key: 'betaLocalSearch', section: 'beta', label: 'ローカル AI で検索を強化', desc: 'コマンドパレット（Esc）で、言葉の意味が近いコマンド・ペン・トレースも見つけます。AI はこの端末の中だけで動き、オフラインでも使えます', type: 'toggle', default: false },
   // appearance
   { key: 'theme', section: 'appearance', label: 'テーマ', desc: 'ライト・ダーク・システムに合わせて自動', type: 'segment', options: [['light', 'ライト'], ['dark', 'ダーク'], ['auto', '自動']], default: 'auto' },
   { key: 'accent', section: 'appearance', label: 'アクセントカラー', desc: 'ボタンや選択色に使われる色', type: 'swatch', options: ['mono', '#2563eb', '#0d9488', '#16a34a', '#ea580c', '#e11d48', '#6d4cf6', '#475569'], default: 'mono' },

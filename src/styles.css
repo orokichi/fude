@@ -727,7 +727,7 @@ body.resizing iframe { pointer-events: none; }
 /* ---- Offline ---- */
 .offline-badge { display: none; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--shape-full); background: var(--surface-3); color: var(--muted); font-size: 12px; font-weight: 600; animation: tsIn var(--dur-l) var(--spring); }
 .offline .offline-badge { display: inline-flex; }
-.offline [data-act="pilot"], .offline .ai-only, .offline .pilot, .offline .pilot-resizer, .offline .sel-bubble, .offline [data-pa="ctx"], .offline .log-fix, .offline .model-chip { display: none !important; }
+html.offline:not(.local-ai) [data-act="pilot"], html.offline:not(.local-ai) .ai-only, html.offline:not(.local-ai) .pilot, html.offline:not(.local-ai) .pilot-resizer, html.offline:not(.local-ai) .sel-bubble, html.offline:not(.local-ai) [data-pa="ctx"], html.offline:not(.local-ai) .log-fix, html.offline:not(.local-ai) .model-chip { display: none !important; }
 /* ---- Saved traces ---- */
 .tr-mark.on { color: var(--fg); }
 .tr-mark.on .ico { fill: currentColor; animation: markPop var(--dur-l) var(--spring); }
@@ -812,7 +812,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .pi-keys { display: flex; gap: 2px; }
 .pi-on { color: var(--fg); }
 .pal-empty { padding: 24px; text-align: center; color: var(--muted); }
-.offline .pal-item[data-ai] { display: none; }
+html.offline:not(.local-ai) .pal-item[data-ai] { display: none; }
 
 /* --- tooltip --- */
 .tip { position: fixed; z-index: 300; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 8px; background: var(--fg); color: var(--surface); font-size: 12px; font-weight: 500; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / .2); opacity: 0; transform: translateY(-3px); transition: opacity .12s, transform .18s var(--emph, ease); }
@@ -849,3 +849,4 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .lai-bar { flex-basis: 100%; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .lai-bar[hidden] { display: none; }
 .lai-bar i { display: block; height: 100%; width: 0; background: var(--fg); border-radius: inherit; transition: width .2s; }
+.beta-tag { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: var(--fg); color: var(--bg); vertical-align: middle; }
