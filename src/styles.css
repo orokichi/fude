@@ -835,3 +835,4 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .pv-bar .icon-btn.sm { width: 26px; height: 26px; }
 .toasts { bottom: calc(var(--sb-h) + 14px); }
 .toast { font-size: 12.5px; border-radius: 10px; }
+.tip[hidden] { display: none; }
