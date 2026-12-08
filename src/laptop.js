@@ -3,7 +3,9 @@ import { escapeHtml } from './preview.js';
 import { modelList, prettyName, providerOf, PROVIDERS } from './ai.js';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-export const kbd = (s) => s.split('+').map((k) => `<kbd>${({ Ctrl: MAC ? '⌘' : 'Ctrl', Shift: MAC ? '⇧' : 'Shift', Alt: MAC ? '⌥' : 'Alt', Enter: '↵' })[k] || k}</kbd>`).join('');
+import { isChromeOS } from './beta.js';
+const CROS = isChromeOS();
+export const kbd = (s) => (CROS && s === 'Ctrl+K') ? '<kbd class="k-search" title="検索キー">🔍</kbd>' : s.split('+').map((k) => `<kbd>${({ Ctrl: MAC ? '⌘' : 'Ctrl', Shift: MAC ? '⇧' : 'Shift', Alt: MAC ? '⌥' : 'Alt', Enter: '↵' })[k] || k}</kbd>`).join('');
 
 export function initLaptop(app, root, { icon, settings, brandIcon }) {
   // ---------- status bar ----------
@@ -80,6 +82,14 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
     ...['html', 'css', 'js'].map((l, i) => ({ id: 'tab-' + l, label: `${LN[l]} エディターへ移動`, icon: 'edit', keys: `Alt+${i + 1}`, run: () => { app.setActiveTab(l); app.editors[l].focus(); } })),
   ].filter((c) => !(c.ai && !navigator.onLine));
 
+  function extraItems() {
+    const pens = (app.listPens?.() || []).slice(0, 60).map((p) => ({ id: 'pen-' + p.id, label: p.title || '無題のペン', sub: 'ペン ・ ' + new Date(p.updated).toLocaleDateString('ja-JP'), icon: 'folder', group: 'pen',
+      text: `${p.title} ${(p.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)}`, run: () => app.openPen(p.id) }));
+    const traces = (app.trace?.list?.() || []).map((t) => ({ id: 'tr-' + t.id, label: t.prompt, sub: '保存したトレース', icon: 'bookmark', group: 'trace', text: 'トレース ' + t.prompt, run: () => app.trace.resumeById(t.id) }));
+    return [...traces, ...pens];
+  }
+  const smart = () => settings.get('betaLocalSearch') && app.beta?.features?.includes('localAiSearch');
+
   function modelItems() {
     return modelList().filter((m) => m.available !== false && settings.get(PROVIDERS[m.provider || 'groq'].key))
       .map((m) => ({ id: m.id, label: m.name, sub: PROVIDERS[m.provider || 'groq'].label + (m.note ? ' ・ ' + m.note : ''), brand: m.provider || 'groq', on: m.id === settings.get('model'), run: () => { settings.set('model', m.id); app.toast?.(`モデル: ${m.name}`); } }));
@@ -88,19 +98,23 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
   let pal = null;
   function openPalette(mode = 'cmd') {
     pal?.remove();
-    const items = mode === 'model' ? modelItems() : COMMANDS();
+    const items = mode === 'model' ? modelItems() : [...COMMANDS(), ...extraItems()];
+    let scores = null, ranking = 0;
     pal = document.createElement('div');
     pal.className = 'palette-wrap';
     pal.innerHTML = `<div class="palette" role="dialog" aria-label="コマンド">
       <div class="pal-in">${icon(mode === 'model' ? 'model' : 'search', 16)}<input placeholder="${mode === 'model' ? 'モデルを検索…' : 'コマンドを検索…'}" spellcheck="false" aria-label="検索">${kbd('Esc')}</div>
-      <div class="pal-list" role="listbox"></div></div>`;
+      <div class="pal-list" role="listbox"></div>${mode !== 'model' && smart() ? `<div class="pal-foot">${icon('spark', 12)}<span>ローカル AI 検索（ベータ）</span></div>` : ''}</div>`;
     document.body.appendChild(pal);
     const inp = pal.querySelector('input'), listEl = pal.querySelector('.pal-list');
     let shown = items, idx = 0;
     const norm = (s) => s.toLowerCase().replace(/\s+/g, '');
     function render() {
       const q = norm(inp.value);
-      shown = items.filter((c) => !q || norm(c.label + (c.sub || '') + c.id).includes(q));
+      const hit = (c) => !q || norm(c.label + (c.sub || '') + c.id).includes(q);
+      if (!q) shown = items.filter((c) => !c.group).concat(items.filter((c) => c.group === 'trace').slice(0, 3), items.filter((c) => c.group === 'pen').slice(0, 3));
+      else if (scores) shown = items.map((c, i) => [c, (hit(c) ? 1 : 0) + scores[i]]).filter(([c, s]) => hit(c) || s > 0.82).sort((a, b) => b[1] - a[1]).map(([c]) => c).slice(0, 30);
+      else shown = items.filter(hit);
       idx = Math.min(idx, Math.max(0, shown.length - 1));
       listEl.innerHTML = shown.length ? shown.map((c, i) => `<button class="pal-item ${i === idx ? 'sel' : ''} ${c.on ? 'on' : ''}" data-i="${i}" role="option">
         <span class="pi-ico">${c.brand ? brandIcon(c.brand, 15) : icon(c.icon, 15)}</span><span class="pi-label">${escapeHtml(c.label)}${c.sub ? `<small>${escapeHtml(c.sub)}</small>` : ''}</span>
@@ -110,7 +124,22 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
     }
     const close = () => { pal?.classList.add('out'); const p = pal; pal = null; setTimeout(() => p?.remove(), 140); };
     const go = (i) => { const c = shown[i]; if (!c) return; close(); setTimeout(c.run, 10); };
-    inp.addEventListener('input', () => { idx = 0; render(); });
+    inp.addEventListener('input', () => {
+      idx = 0; scores = null; render();
+      const q = inp.value.trim();
+      if (mode === 'model' || !smart() || q.length < 2) return;
+      const my = ++ranking;
+      clearTimeout(pal._t);
+      pal._t = setTimeout(async () => {
+        pal?.classList.add('thinking');
+        try {
+          const { rank } = await import('./localai.js');
+          const s = await rank(q, items.map((c) => c.text || `${c.label} ${c.sub || ''}`));
+          if (my === ranking && pal) { scores = s; render(); }
+        } catch (e) { console.warn('local ai', e); }
+        pal?.classList.remove('thinking');
+      }, 160);
+    });
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); idx = (idx + 1) % Math.max(1, shown.length); render(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); idx = (idx - 1 + shown.length) % Math.max(1, shown.length); render(); }
@@ -127,8 +156,17 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.shiftKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); pal ? pal.querySelector('input').focus() : openPalette(); }
+    if (e.key === 'Meta') { metaAlone = !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey; return; }
+    metaAlone = false;
     if (e.altKey && !mod && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); const l = ['html', 'css', 'js'][+e.key - 1]; app.setActiveTab(l); app.editors[l].focus(); }
   }, true);
+  // Chromebook: tapping the Search (🔍 / Launcher) key alone opens the palette
+  let metaAlone = false;
+  addEventListener('keyup', (e) => {
+    if (CROS && e.key === 'Meta' && metaAlone) { metaAlone = false; e.preventDefault(); pal ? pal.querySelector('input').focus() : openPalette(); }
+    else if (e.key === 'Meta') metaAlone = false;
+  }, true);
+  addEventListener('pointerdown', () => { metaAlone = false; }, true);
 
   // ---------- hover tooltips (title → styled tip with shortcut keys) ----------
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);

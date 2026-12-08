@@ -342,7 +342,7 @@ export function initTrace(app, el) {
   function reconfigure() { Object.values(st.refEds).forEach((v) => v.reconfigure()); Object.values(st.ghostEds).forEach((v) => v.reconfigure()); }
 
   return {
-    start, exit, restore, openSaved, onTab, onUserChange, refreshDiff, reconfigure, applyGhostOpacity, jumpTo, fixIssue,
+    start, exit, restore, openSaved, list: () => loadSaved(), resumeById: (id) => { const t = loadSaved().find((x) => x.id === id); if (t) resume(t); }, onTab, onUserChange, refreshDiff, reconfigure, applyGhostOpacity, jumpTo, fixIssue,
     refCode: () => st.ref, get ghostOn() { return st.ghostOn; },
   };
 }

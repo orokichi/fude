@@ -1,0 +1,8 @@
+{
+  "chromeos": {
+    "wave": 1,
+    "percent": 10,
+    "testers": ["orokichi"],
+    "features": ["localAiSearch"]
+  }
+}

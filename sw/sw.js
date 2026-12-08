@@ -27,6 +27,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(RUNTIME).then((c) => c.put(req, cp)); } return r; })));
     return;
   }
+  // Local AI runtime (transformers.js + wasm from jsDelivr): cache first so it works offline
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('@huggingface/transformers')) {
+    e.respondWith(caches.open(RUNTIME).then((c) => c.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }))));
+    return;
+  }
   // Google Fonts: stale-while-revalidate
   if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(caches.open(RUNTIME).then((c) => c.match(req).then((hit) => {

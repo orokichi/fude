@@ -4,6 +4,7 @@ import LZString from 'lz-string';
 import { settings } from './settings.js';
 import { icon, brandIcon } from './icons.js';
 import { initLaptop } from './laptop.js';
+import { initBeta } from './beta.js';
 import { createEditor, applyEditorCssVars } from './editor.js';
 import { indentSelection } from '@codemirror/commands';
 import { buildDocument, DEVICES, escapeHtml } from './preview.js';
@@ -272,6 +273,9 @@ function boot() {
   app.trace.restore();
   app.formatEditor = formatEditor;
   app.laptop = initLaptop(app, root, { icon, settings, brandIcon });
+  initBeta(app);
+  app.listPens = () => Object.values(loadPens()).sort((a, b) => b.updated - a.updated);
+  app.openPen = (id) => { const p = loadPens()[id]; if (p) { persist(true); loadPen(p); toast(`「${p.title}」を開きました`); } };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); });
   new ResizeObserver(() => fitDevice()).observe(viewport);
   window.addEventListener('keydown', globalKeys);

@@ -1,4 +1,5 @@
 import { SCHEMA, SECTIONS, settings } from './settings.js';
+import * as localai from './localai.js';
 import { modelList, refreshModels, refreshArenaModels, testGemini, prettyName, PROVIDERS, providerOf, geminiKeyKind } from './ai.js';
 import { escapeHtml } from './preview.js';
 import { brandIcon } from './icons.js';
@@ -10,7 +11,7 @@ export function openSettings(app, startSection = 'appearance') {
       <input class="set-search" placeholder="設定を検索" spellcheck="false">
       <button class="icon-btn" data-close>${icon('close')}</button></div>
     <div class="settings">
-      <nav class="set-nav">${SECTIONS.map((s) => `<button data-sec="${s.id}">${s.label}<small>${SCHEMA.filter((x) => x.section === s.id).length || ''}</small></button>`).join('')}
+      <nav class="set-nav">${SECTIONS.filter((s) => !s.cros || app.beta?.eligible).map((s) => `<button data-sec="${s.id}">${s.label}<small>${SCHEMA.filter((x) => x.section === s.id).length || ''}</small></button>`).join('')}
         <div class="set-nav-foot"><button class="link" data-reset>すべて初期値に戻す</button>
         <a class="link" href="https://github.com/orokichi/fude" target="_blank" rel="noopener">${icon('github', 14)} GitHub</a></div></nav>
       <div class="set-body"></div>
@@ -61,11 +62,18 @@ export function openSettings(app, startSection = 'appearance') {
   function render() {
     el.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('on', !query && b.dataset.sec === section));
     const items = query
-      ? SCHEMA.filter((s) => (s.label + (s.desc || '') + s.key).toLowerCase().includes(query.toLowerCase()))
+      ? SCHEMA.filter((s) => (s.section !== 'beta' || app.beta?.eligible) && (s.label + (s.desc || '') + s.key).toLowerCase().includes(query.toLowerCase()))
       : SCHEMA.filter((s) => s.section === section);
     const title = query ? `「${escapeHtml(query)}」の検索結果` : SECTIONS.find((s) => s.id === section).label;
     body.innerHTML = `<h4 class="set-title">${title}</h4>${items.map(row).join('') || '<p class="muted">見つかりませんでした</p>'}
-      ${!query && section === 'appearance' ? themePreview() : ''}${!query && section === 'data' ? dataPanel() : ''}`;
+      ${!query && section === 'appearance' ? themePreview() : ''}${!query && section === 'data' ? dataPanel() : ''}${!query && section === 'beta' ? betaPanel() : ''}`;
+    if (!query && section === 'beta') { body.insertAdjacentHTML('afterbegin', `<div class="beta-hero">${icon('spark', 18)}<div><b>ChromeOS ベータ版（第 ${app.beta?.wave || 1} 弾）</b><span>Chromebook に順番に届けている試験中の機能です。不具合があれば GitHub で教えてください。</span></div></div>`); }
+  }
+
+  function betaPanel() {
+    const dl = localai.isDownloaded();
+    return `<div class="set-row col" data-row="localai"><div class="set-label"><b>軽量ローカル AI</b><span>多言語の検索用モデル（約 ${localai.MODEL_MB} MB）。一度ダウンロードすると端末に保存され、オフラインでも使えます</span></div>
+      <div class="set-ctl lai">${dl ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm danger" data-lai="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-lai="get">${icon('download', 15)}ダウンロード（約 ${localai.MODEL_MB} MB）</button>`}<div class="lai-bar" hidden><i></i></div></div></div>`;
   }
 
   function dataPanel() {
@@ -90,6 +98,19 @@ export function openSettings(app, startSection = 'appearance') {
   el.querySelector('.set-search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
 
   body.addEventListener('click', async (e) => {
+    const lai = e.target.closest('[data-lai]');
+    if (lai?.dataset.lai === 'get') {
+      if (!navigator.onLine) { app.toast('ダウンロードにはインターネット接続が必要です', 'error'); return; }
+      lai.disabled = true; lai.innerHTML = '<span class="spinner"></span> 準備中…';
+      const bar = body.querySelector('.lai-bar'); bar.hidden = false;
+      try {
+        await localai.load((p) => { bar.firstElementChild.style.width = Math.round(p * 100) + '%'; lai.textContent = `ダウンロード中 ${Math.round(p * 100)}%`; });
+        settings.set('betaLocalSearch', true);
+        app.toast('ローカル AI の準備ができました。検索が賢くなります');
+      } catch (err) { app.toast('ダウンロードに失敗しました: ' + err.message, 'error'); }
+      render(); return;
+    }
+    if (lai?.dataset.lai === 'remove') { await localai.remove(); settings.set('betaLocalSearch', false); app.toast('ローカル AI を削除しました'); render(); return; }
     const seg = e.target.closest('button[data-k][data-v]');
     if (seg) {
       const s = SCHEMA.find((x) => x.key === seg.dataset.k);
