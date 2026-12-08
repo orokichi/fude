@@ -1032,3 +1032,26 @@ html:not(.android-app) .ag-lognote { display: none; }
   .home { padding: 24px 16px; } .home-modes { grid-template-columns: 1fr 1fr; }
   .dc-split { grid-template-columns: 1fr; } .dc-prev { display: none; }
 }
+/* ---- Phone (Code Studio for Android remote) ---- */
+.ph { padding: 24px; overflow: auto; height: 100%; box-sizing: border-box; }
+.ph-pair { max-width: 520px; margin: 40px auto; text-align: center; }
+.ph-hero { width: 72px; height: 72px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 24px; background: var(--fg); color: var(--bg); }
+.ph-pair p { color: var(--muted); line-height: 1.7; }
+.ph-pair-form { display: flex; gap: 8px; margin-top: 20px; }
+.ph-pair-form input { flex: 1; font: 600 18px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.ph-grid { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 16px; align-items: start; }
+.ph-card { border: 1px solid var(--line); border-radius: 22px; padding: 18px; background: var(--panel, var(--bg)); display: flex; flex-direction: column; gap: 12px; }
+.ph-dev { display: flex; align-items: center; gap: 12px; } .ph-dev div { flex: 1; display: flex; flex-direction: column; } .ph-dev small { color: var(--muted); }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ph-chips .chip, .ph-live-head .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; }
+.ph-task textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
+.ph-row { display: flex; gap: 8px; margin-top: 8px; } .ph-row select { flex: 1; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); padding: 0 8px; }
+.ph-live-head { display: flex; align-items: center; gap: 8px; } .ph-live-head b { flex: 1; }
+.ph-plan { white-space: pre-wrap; font-size: 12.5px; color: var(--muted); margin: 0; }
+.ph-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; } .ph-steps small { display: block; color: var(--muted); font-size: 11.5px; word-break: break-all; }
+.ph-sum { white-space: pre-wrap; padding: 12px; border-radius: 14px; background: var(--hover, rgba(127,127,127,.08)); font-size: 13.5px; }
+.ph-ask { text-align: center; padding: 8px 4px; max-width: 440px; }
+.ph-ask-icon { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: var(--fg); color: var(--bg); }
+.ph-ask h2 { font-size: 19px; margin: 0 0 8px; } .ph-ask p { color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+.ph-ask blockquote { margin: 12px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); text-align: left; font-size: 13.5px; white-space: pre-wrap; }
+.ph-ask .modal-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; } .ph-ask .modal-actions .btn { min-width: 110px; justify-content: center; }
+@media (max-width: 860px) { .ph-grid { grid-template-columns: 1fr; } }

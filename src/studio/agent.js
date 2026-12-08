@@ -6,10 +6,12 @@ import { prettyName } from '../ai.js';
 import { projects, docs, notes, runs, newProject, uid, esc, fmtDate, bundle } from './store.js';
 import { deepResearch, webSearch, fetchPage } from './research.js';
 import { android, androidAvailable } from './android.js';
+import { phone } from './phone-link.js';
+import { saveRunAsNote } from './phone.js';
 import { ask, md } from './ai-util.js';
 
 const MAX_STEPS = 30;
-const SYSTEM = (hasAndroid) => `あなたは Code Studio の統合エージェント（エージェント 2.0）です。ユーザーの指示を、下のツール群を自律的に選んで連続実行し、最後までやり遂げます。
+const SYSTEM = (hasAndroid, hasPhone) => `あなたは Code Studio の統合エージェント（エージェント 2.0）です。ユーザーの指示を、下のツール群を自律的に選んで連続実行し、最後までやり遂げます。
 
 毎回、次の形の JSON オブジェクトを 1 つだけ返してください（前後に文章を書かない）:
 {"thought": "今の状況と次にやることを日本語で 1〜2 文", "action": "<ツール名>", "args": { ... }}
@@ -38,6 +40,9 @@ ${hasAndroid ? `
 操作のたびに android_screen で結果を確かめてから次へ進む。パスワード入力・購入・送信・削除などの取り返しのつかない操作は、必ず finish でユーザーに確認を求めて止まる。` : `
 ## 3. Android 画面操作
 この端末では使えません（Code Studio の Android アプリでユーザー補助を有効にすると使えます）。`}
+${hasPhone ? `
+## 4. スマホ（Code Studio for Android をリモート操作）
+- phone_task {"task": "スマホでやってほしいことを具体的に"}  … ペアリング済みの Android で、スマホ側のエージェントが画面を読み取りながらタップ・キーボード入力・スクロール・アプリ起動を自律実行し、結果の要約と操作ログを返す（ユーザーの許可ポップアップが出る。結果はノートに自動保存）` : ''}
 
 ## 終了
 - finish {"summary": "やったことの要約（Markdown、日本語）"}
@@ -127,8 +132,8 @@ export function mount(el, app, st) {
     feed.scrollTop = feed.scrollHeight;
   }
   function stepHtml(s, i) {
-    const ic = { list_files: 'folder', read_file: 'eye', write_file: 'edit', delete_file: 'trash', run_preview: 'play', finish: 'check', error: 'bug', deep_research: 'search', web_search: 'search', fetch_page: 'external', create_doc: 'edit', update_doc: 'edit', create_note: 'bookmark', append_note: 'bookmark', list_projects: 'grid', create_project: 'folder' }[s.action] || (s.action.startsWith('android_') ? 'mobile' : 'spark');
-    const label = { list_files: 'ファイル一覧', read_file: '読み込み', write_file: '書き込み', delete_file: '削除', run_preview: '実行して確認', finish: '完了', error: 'エラー', note: '追加の指示', list_projects: 'プロジェクト一覧', create_project: 'プロジェクト作成', list_docs: 'ドキュメント一覧', read_doc: 'ドキュメントを読む', create_doc: 'ドキュメント作成', update_doc: 'ドキュメント更新', list_notes: 'ノート一覧', read_note: 'ノートを読む', create_note: 'ノート作成', append_note: 'ノートに追記', link_project: 'プロジェクトに紐づけ', deep_research: 'ディープリサーチ', web_search: 'Web 検索', fetch_page: 'ページを読む', android_screen: '画面を読み取り', android_tap: 'タップ', android_type: '文字入力', android_scroll: 'スクロール', android_back: '戻る', android_home: 'ホーム', android_launch: 'アプリを起動', android_open_url: 'URL を開く', android_return: 'Code Studio に戻る' }[s.action] || s.action;
+    const ic = { list_files: 'folder', read_file: 'eye', write_file: 'edit', delete_file: 'trash', run_preview: 'play', finish: 'check', error: 'bug', phone_task: 'mobile', deep_research: 'search', web_search: 'search', fetch_page: 'external', create_doc: 'edit', update_doc: 'edit', create_note: 'bookmark', append_note: 'bookmark', list_projects: 'grid', create_project: 'folder' }[s.action] || (s.action.startsWith('android_') ? 'mobile' : 'spark');
+    const label = { list_files: 'ファイル一覧', read_file: '読み込み', write_file: '書き込み', delete_file: '削除', run_preview: '実行して確認', finish: '完了', error: 'エラー', note: '追加の指示', list_projects: 'プロジェクト一覧', create_project: 'プロジェクト作成', list_docs: 'ドキュメント一覧', read_doc: 'ドキュメントを読む', create_doc: 'ドキュメント作成', update_doc: 'ドキュメント更新', list_notes: 'ノート一覧', read_note: 'ノートを読む', create_note: 'ノート作成', append_note: 'ノートに追記', link_project: 'プロジェクトに紐づけ', deep_research: 'ディープリサーチ', web_search: 'Web 検索', fetch_page: 'ページを読む', android_screen: '画面を読み取り', android_tap: 'タップ', android_type: '文字入力', android_scroll: 'スクロール', android_back: '戻る', android_home: 'ホーム', android_launch: 'アプリを起動', android_open_url: 'URL を開く', android_return: 'Code Studio に戻る', phone_task: 'スマホで実行' }[s.action] || s.action;
     let body = '';
     if (s.action === 'write_file' && s.diff) body = `<details ${s.pending ? 'open' : ''}><summary>${esc(s.args.path)} <span class="add">+${s.diff.add}</span> <span class="del">−${s.diff.del}</span></summary><pre class="ag-diff">${s.diff.html}</pre></details>`;
     if ((s.action === 'run_preview' || s.action.startsWith('android_screen')) && s.result) body = `<pre class="ag-out">${esc(s.result)}</pre>`;
@@ -180,7 +185,7 @@ export function mount(el, app, st) {
     };
     const projId = (args) => args.project_id || (run.target?.startsWith('project:') ? run.target.slice(8) : undefined);
     const linkTo = (pid, kind, id) => { const p = pid && projects.get(pid); if (!p) return; p.links = p.links || []; if (!p.links.some((l) => l.kind === kind && l.id === id)) p.links.push({ kind, id }); projects.put(p); };
-    const msgs = () => [{ role: 'system', content: SYSTEM(hasAndroid) }, { role: 'user', content: `タスク: ${run.task}\n作業対象のプロジェクト: ${ws ? ws.name + (target === 'pen' ? '（ペン: index.html / style.css / script.js の 3 ファイル固定）' : ` (id: ${target.slice(8)})`) : 'まだなし（ファイルを書くと自動で作られます）'}` }, ...run.history.slice(-28)];
+    const msgs = () => [{ role: 'system', content: SYSTEM(hasAndroid, phone.paired) }, { role: 'user', content: `タスク: ${run.task}\n作業対象のプロジェクト: ${ws ? ws.name + (target === 'pen' ? '（ペン: index.html / style.css / script.js の 3 ファイル固定）' : ` (id: ${target.slice(8)})`) : 'まだなし（ファイルを書くと自動で作られます）'}` }, ...run.history.slice(-28)];
 
     async function tool(action, args, s) {
       const A = android;
@@ -217,6 +222,15 @@ export function mount(el, app, st) {
           else { const d = docs.put({ id: uid(), title: r.title, body: r.report, projectId: pid, created: Date.now() }); linkTo(pid, 'doc', d.id); saved = `ドキュメント ${d.id}`; s.link = { kind: 'docs', id: d.id }; }
           s.sources = r.sources;
           return `レポートを${saved}に保存しました${pid ? `（プロジェクト ${pid} に紐づけ）` : ''}。出典 ${r.sources.length} 件。\n要約:\n${clip(r.report, 2500)}`;
+        }
+        case 'phone_task': {
+          if (!phone.paired) return 'スマホとペアリングされていません（ホーム → スマホ でペアリング）';
+          s.progress = 'スマホの使用を確認しています…'; draw();
+          const r = await phone.run(app, args.task || run.task, { onUpdate: (x) => { s.progress = `スマホ: ${x.status === 'waiting_unlock' ? 'ロック解除待ち' : `${x.steps.length} ステップ実行`}${x.steps.at(-1)?.thought ? ' — ' + x.steps.at(-1).thought : ''}`; draw(); } });
+          delete s.progress;
+          if (r.status === 'denied') return 'ユーザーがスマホの使用を拒否しました。スマホを使わない方法を考えるか finish してください。';
+          if (r.steps?.length || r.status === 'done') { const n = saveRunAsNote(r, projId(args)); s.link = { kind: 'notes', id: n.id }; }
+          return `スマホでの結果（${r.status}）:\n${clip(r.summary || '', 3000)}\n操作 ${r.steps?.length || 0} ステップ`;
         }
         case 'web_search': { const rs = await webSearch(args.query || '', ctrl.signal); return rs.map((h, i) => `[${i + 1}] ${h.title}\n${h.url}\n${h.snippet}`).join('\n\n') || '(結果なし)'; }
         case 'fetch_page': { const pg = await fetchPage(args.url, ctrl.signal); return pg.error ? 'エラー: ' + pg.error : `${pg.title}\n${pg.url}\n\n${clip(pg.text || '', 8000)}`; }

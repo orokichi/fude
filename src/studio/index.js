@@ -7,6 +7,7 @@ const VIEWS = {
   docs: () => import('./docs.js'),
   notes: () => import('./notes.js'),
   agent: () => import('./agent.js'),
+  phone: () => import('./phone.js'),
 };
 const MODES = [
   { id: 'code', label: 'コード', sub: 'HTML・CSS・JS のペン', icon: 'grid' },
@@ -14,6 +15,7 @@ const MODES = [
   { id: 'docs', label: 'ドキュメント', sub: 'Markdown で文書作成', icon: 'edit' },
   { id: 'notes', label: 'ノート', sub: 'すばやくメモ・アイデア', icon: 'bookmark' },
   { id: 'agent', label: 'エージェント', sub: 'AI が自律的に作業', icon: 'spark' },
+  { id: 'phone', label: 'スマホ', sub: 'Android をエージェントで操作', icon: 'mobile' },
 ];
 
 export function initStudio(app) {
@@ -90,7 +92,7 @@ export function initStudio(app) {
     };
   }
 
-  const m = location.hash.match(/^#\/(home|project|docs|notes|agent)$/);
+  const m = location.hash.match(/^#\/(home|project|docs|notes|agent|phone)$/);
   if (m) st.show(m[1]);
   return st;
 }

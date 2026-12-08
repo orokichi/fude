@@ -66,6 +66,7 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
     { id: 'm-project', label: 'プロジェクトモード', icon: 'folder', run: () => app.studio?.show('project') },
     { id: 'm-docs', label: 'ドキュメントモード', icon: 'edit', run: () => app.studio?.show('docs') },
     { id: 'm-notes', label: 'ノートモード', icon: 'bookmark', run: () => app.studio?.show('notes') },
+    { id: 'm-phone', label: 'スマホ（Android をエージェントで操作）', icon: 'mobile', run: () => app.studio?.show('phone') },
     { id: 'm-agent', label: 'エージェントモード', icon: 'spark', ai: true, run: () => app.studio?.show('agent') },
     { id: 'run', label: '実行', icon: 'play', keys: 'Ctrl+Enter', run: click('run') },
     { id: 'save', label: '保存', icon: 'save', keys: 'Ctrl+S', run: click('save') },
