@@ -5,6 +5,7 @@ import { settings } from './settings.js';
 import { icon, brandIcon } from './icons.js';
 import { initLaptop } from './laptop.js';
 import { initBeta } from './beta.js';
+import { initStudio } from './studio/index.js';
 import { createEditor, applyEditorCssVars } from './editor.js';
 import { indentSelection } from '@codemirror/commands';
 import { buildDocument, DEVICES, escapeHtml } from './preview.js';
@@ -22,7 +23,7 @@ const LANGS = [
 const STARTER = {
   title: 'はじめてのペン',
   html: `<main class="card">
-  <h1>こんにちは、Codepilot！</h1>
+  <h1>こんにちは、Code Studio！</h1>
   <p>左上のエディターで HTML・CSS・JS を書くと、ここにすぐ反映されます。</p>
   <button id="btn">押してみて</button>
 </main>`,
@@ -132,10 +133,10 @@ function encodePen(p) {
 
 function renderPublished(data) {
   const pen = decodePen(data);
-  document.title = (pen?.title || 'Codepilot Pen') + ' — Codepilot';
+  document.title = (pen?.title || 'Code Studio Pen') + ' — Code Studio';
   if (!pen) { root.innerHTML = '<div class="pub-error">このリンクは壊れているようです。</div>'; return; }
   root.innerHTML = `<div class="pub"><iframe class="pub-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-popups-to-escape-sandbox" title="${escapeHtml(pen.title)}"></iframe>
-  <a class="pub-badge" href="/#/p/${data}" title="Codepilot でコードを見る・編集する"><img src="/icon.svg" alt="" width="20" height="20"><span>${escapeHtml(pen.title)}</span><b>コードを見る</b></a></div>`;
+  <a class="pub-badge" href="/#/p/${data}" title="Code Studio でコードを見る・編集する"><img src="/icon.svg" alt="" width="20" height="20"><span>${escapeHtml(pen.title)}</span><b>コードを見る</b></a></div>`;
   root.querySelector('.pub-frame').srcdoc = buildDocument(pen, { hook: false, title: pen.title });
 }
 
@@ -146,8 +147,8 @@ function boot() {
   applyEditorCssVars();
   root.innerHTML = `
   <header class="topbar">
-    <a class="brand" href="/" title="Codepilot">
-      <img src="/icon.svg" alt="" width="30" height="30"><span>Codepilot</span>
+    <a class="brand" href="/#/home" title="ホーム (Ctrl+Shift+H)">
+      <img src="/icon.svg" alt="" width="30" height="30"><span>Code Studio</span>
     </a>
     <div class="title-wrap"><input class="pen-title" maxlength="80" spellcheck="false" aria-label="ペンのタイトル"><span class="saved-dot" title="保存状態"></span></div>
     <div class="top-actions">
@@ -274,6 +275,7 @@ function boot() {
   app.formatEditor = formatEditor;
   app.laptop = initLaptop(app, root, { icon, settings, brandIcon });
   initBeta(app).then(() => app.syncLocalAi?.());
+  initStudio(app);
   app.syncLocalAi = async () => { const { localReady } = await import('./ai.js'); document.documentElement.classList.toggle('local-ai', localReady()); };
   app.listPens = () => Object.values(loadPens()).sort((a, b) => b.updated - a.updated);
   app.openPen = (id) => { const p = loadPens()[id]; if (p) { persist(true); loadPen(p); toast(`「${p.title}」を開きました`); } };
@@ -812,12 +814,12 @@ async function start() {
 
 function renderLogin(err) {
   applyTheme();
-  document.title = 'ログイン — Codepilot';
+  document.title = 'ログイン — Code Studio';
   root.innerHTML = `
   <div class="login">
     <div class="login-card">
       <img src="/icon.svg" alt="" width="76" height="76" class="login-logo">
-      <h1>Codepilot</h1>
+      <h1>Code Studio</h1>
       <p class="muted">HTML・CSS・JS をブラウザで書いて、AI と一緒に作れるコードエディター</p>
       ${err ? `<div class="login-err">${escapeHtml(err)}</div>` : ''}
       <a class="btn primary login-gh" href="/api/auth/login">${icon('github', 20)}<span>GitHub でログイン</span></a>
@@ -915,7 +917,7 @@ function openGuide() {
   const steps = [
     () => `<div class="g-hero"><img src="/icon.svg" alt="" width="64" height="64"></div>
       <h2>ようこそ、${escapeHtml(app.user?.name || '')} さん</h2>
-      <p>Codepilot は HTML・CSS・JS を書くと右下にすぐ結果が出るエディターです。最初に、作ったペンを保存する<b>専用フォルダー</b>をパソコンに作ります。</p>
+      <p>Code Studio は HTML・CSS・JS を書くと右下にすぐ結果が出るエディターです。最初に、作ったペンを保存する<b>専用フォルダー</b>をパソコンに作ります。</p>
       <ul class="g-list"><li>${icon('check', 16)}GitHub でログイン済み（@${escapeHtml(app.user?.login || '')}）</li><li>${icon('folder', 16)}保存フォルダーを作る</li><li>${icon('key', 16)}AI を使うなら Groq キー（あとでも OK）</li></ul>`,
     () => fs.supported ? `<h2>${icon('folder', 22)} 保存フォルダーを作る</h2>
       <ol class="g-steps">

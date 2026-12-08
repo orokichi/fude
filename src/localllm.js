@@ -77,6 +77,14 @@ export async function stream(messages, { onDelta, signal, temperature } = {}) {
   return text;
 }
 
+/** Bytes this model occupies in the browser cache (from Content-Length). */
+export async function size() { return cacheBytes('Qwen2.5-Coder'); }
+export async function cacheBytes(match) {
+  let n = 0;
+  try { for (const k of await caches.keys()) { if (!/transformers/.test(k)) continue; const c = await caches.open(k); for (const r of await c.keys()) if (!match || r.url.includes(match)) { const res = await c.match(r); n += +(res?.headers.get('content-length') || 0); } } } catch {}
+  return n;
+}
+
 export async function remove() {
   gen = null;
   localStorage.removeItem(READY);

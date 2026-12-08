@@ -67,7 +67,8 @@ export function openSettings(app, startSection = 'appearance') {
       : SCHEMA.filter((s) => s.section === section);
     const title = query ? `「${escapeHtml(query)}」の検索結果` : SECTIONS.find((s) => s.id === section).label;
     body.innerHTML = `<h4 class="set-title">${title}</h4>${items.map(row).join('') || '<p class="muted">見つかりませんでした</p>'}
-      ${!query && section === 'appearance' ? themePreview() : ''}${!query && section === 'data' ? dataPanel() : ''}${!query && section === 'beta' ? betaPanel() : ''}`;
+      ${!query && section === 'appearance' ? themePreview() : ''}${!query && section === 'data' ? storagePanel() + dataPanel() : ''}${!query && section === 'beta' ? betaPanel() : ''}`;
+    if (!query && section === 'data') fillStorage();
     if (!query && section === 'beta') { body.insertAdjacentHTML('afterbegin', `<div class="beta-hero">${icon('spark', 18)}<div><b>ChromeOS ベータ版（第 ${app.beta?.wave || 1} 弾）</b><span>Chromebook に順番に届けている試験中の機能です。不具合があれば GitHub で教えてください。</span></div></div>`); }
   }
 
@@ -77,6 +78,27 @@ export function openSettings(app, startSection = 'appearance') {
       <div class="set-ctl lai">${dl ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm danger" data-lai="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-lai="get">${icon('download', 15)}ダウンロード（約 ${localai.MODEL_MB} MB）</button>`}<div class="lai-bar" hidden><i></i></div></div></div>
     <div class="set-row col" data-row="localllm"><div class="set-label"><b>ローカル Codepilot（オフライン）<em class="beta-tag">NEW</em></b><span>コード特化のいちばん軽いモデル（Qwen2.5 Coder 0.5B、${localllm.SIZE_LABEL}）。オフラインの Chromebook でも Codepilot との会話と、選択して使う「質問・編集」が使えます。WebGPU があれば高速に動きます</span></div>
       <div class="set-ctl lai">${localllm.isDownloaded() ? `<span class="lai-status"><span class="ok-dot"></span> ダウンロード済み</span><button class="btn sm" data-llm="use">${icon('spark', 15)}このモデルを使う</button><button class="btn sm danger" data-llm="remove">${icon('trash', 15)}削除</button>` : `<button class="btn sm primary" data-llm="get">${icon('download', 15)}ダウンロード（${localllm.SIZE_LABEL}）</button>`}<div class="lai-bar llm-bar" hidden><i></i></div></div></div>`;
+  }
+
+  function storagePanel() {
+    return `<div class="set-row col stor" data-row="storage"><div class="set-label"><b>ストレージの掃除</b><span>ダウンロードしたオフライン AI や作業データが使っている容量です。AI モデルは削除しても、あとでもう一度ダウンロードできます</span></div>
+      <div class="stor-list"><p class="muted"><span class="spinner"></span> 計算中…</p></div></div>`;
+  }
+  const fmtB = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(0) + ' MB' : b >= 1e3 ? (b / 1e3).toFixed(0) + ' KB' : b + ' B';
+  async function fillStorage() {
+    const box = body.querySelector('.stor-list'); if (!box) return;
+    const [llm, emb, est] = await Promise.all([localllm.size(), localai.size(), navigator.storage?.estimate?.().catch(() => null)]);
+    const ls = (k) => (localStorage.getItem(k) || '').length * 2;
+    const rows = [
+      { id: 'llm', label: 'ローカル Codepilot（Qwen2.5 Coder 0.5B）', bytes: llm, on: llm > 0 || localllm.isDownloaded() },
+      { id: 'emb', label: 'ローカル AI 検索モデル', bytes: emb, on: emb > 0 || localai.isDownloaded() },
+      { id: 'work', label: 'プロジェクト・ドキュメント・ノート', bytes: ls('cs.projects') + ls('cs.docs') + ls('cs.notes'), keep: true },
+      { id: 'agent', label: 'エージェントの履歴', bytes: ls('cs.agentRuns'), on: ls('cs.agentRuns') > 4 },
+      { id: 'chats', label: 'Codepilot の会話履歴', bytes: ls('cp.chats'), on: ls('cp.chats') > 4 },
+    ];
+    const total = est ? `<div class="stor-total"><div class="stor-meter"><i style="width:${Math.min(100, (est.usage / est.quota) * 100).toFixed(1)}%"></i></div><span>このアプリの使用量 <b>${fmtB(est.usage || 0)}</b> ／ 上限 ${fmtB(est.quota || 0)}</span></div>` : '';
+    box.innerHTML = total + rows.map((r) => `<div class="stor-row"><span class="stor-name">${r.label}</span><span class="stor-size">${r.on || r.keep ? fmtB(r.bytes) : '未使用'}</span>${r.keep ? '<span class="muted stor-keep">マイデータ</span>' : `<button class="btn sm ${r.on ? 'danger' : ''}" data-stor="${r.id}" ${r.on ? '' : 'disabled'}>${icon('trash', 14)}削除</button>`}</div>`).join('')
+      + `<div class="stor-row stor-all"><span class="stor-name"><b>オフライン AI をすべて削除</b></span><span class="stor-size">${fmtB(llm + emb)}</span><button class="btn sm danger" data-stor="allai" ${llm + emb > 0 || localllm.isDownloaded() || localai.isDownloaded() ? '' : 'disabled'}>${icon('trash', 14)}すべて削除</button></div>`;
   }
 
   function dataPanel() {
@@ -101,6 +123,20 @@ export function openSettings(app, startSection = 'appearance') {
   el.querySelector('.set-search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
 
   body.addEventListener('click', async (e) => {
+    const so = e.target.closest('[data-stor]');
+    if (so) {
+      const k = so.dataset.stor;
+      const msg = { llm: 'ローカル Codepilot のモデルを削除しますか？', emb: 'ローカル AI 検索モデルを削除しますか？', allai: 'ダウンロードしたオフライン AI をすべて削除しますか？', agent: 'エージェントの履歴を削除しますか？', chats: 'Codepilot の会話履歴を削除しますか？' }[k];
+      if (!confirm(msg)) return;
+      so.disabled = true; so.innerHTML = '<span class="spinner"></span>';
+      if (k === 'llm' || k === 'allai') { await localllm.remove(); if (settings.get('model') === localllm.MODEL_ID) settings.set('model', 'openai/gpt-oss-120b'); }
+      if (k === 'emb' || k === 'allai') { await localai.remove(); settings.set('betaLocalSearch', false); }
+      if (k === 'allai') { try { for (const c of await caches.keys()) if (/transformers/.test(c)) await caches.delete(c); const rt = await caches.keys(); for (const c of rt) { const ca = await caches.open(c); for (const r of await ca.keys()) if (/@huggingface\/transformers|onnxruntime/.test(r.url)) await ca.delete(r); } } catch {} }
+      if (k === 'agent') localStorage.removeItem('cs.agentRuns');
+      if (k === 'chats') localStorage.removeItem('cp.chats');
+      await app.syncLocalAi?.();
+      app.toast('削除して容量を空けました'); render(); return;
+    }
     const llm = e.target.closest('[data-llm]');
     if (llm?.dataset.llm === 'get') {
       if (!navigator.onLine) { app.toast('ダウンロードにはインターネット接続が必要です', 'error'); return; }

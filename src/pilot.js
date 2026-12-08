@@ -180,7 +180,7 @@ export function initPilot(app, el) {
     return ctx.map((c) => c.whole ? `【添付: ${LABEL[c.lang]} 全体】` : `【添付: ${LABEL[c.lang]} ${c.l1}〜${c.l2}行目の選択範囲】\n\`\`\`${c.lang}\n${c.text}\n\`\`\``).join('\n\n');
   }
 
-  const BASE = `あなたは「Codepilot」。ブラウザで動くコードエディター Codepilot に組み込まれた、GitHub Copilot のようなコーディング相棒です。ユーザーは HTML / CSS / JavaScript の3ファイルで1つのページ（ペン）を作っています。外部ライブラリが必要なら CDN の <script>/<link> を HTML に書きます。初心者にも分かる言葉で、短く的確に答えます。`;
+  const BASE = `あなたは「Codepilot」。ブラウザで動くコードエディター Code Studio に組み込まれた、GitHub Copilot のようなコーディング相棒です。ユーザーは HTML / CSS / JavaScript の3ファイルで1つのページ（ペン）を作っています。外部ライブラリが必要なら CDN の <script>/<link> を HTML に書きます。初心者にも分かる言葉で、短く的確に答えます。`;
 
   // ---- ASK ----
   async function ask(text, { includeAll } = {}) {

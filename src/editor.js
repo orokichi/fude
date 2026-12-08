@@ -15,6 +15,7 @@ import { tags as t } from '@lezer/highlight';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
+import { markdown } from '@codemirror/lang-markdown';
 // 軽量化: Vim と Emmet は使うときだけ読み込む
 const lazy = { vim: null, emmet: null };
 const views = new Set();
@@ -115,7 +116,9 @@ const markGutter = gutter({
   },
 });
 
-const LANGS = { html: () => html({ autoCloseTags: true }), css: () => css(), js: () => javascript() };
+const LANGS = { html: () => html({ autoCloseTags: true }), css: () => css(), js: () => javascript(), ts: () => javascript({ typescript: true }), jsx: () => javascript({ jsx: true }), json: () => javascript(), md: () => markdown(), text: () => [] };
+/** file extension → editor language */
+export const langOf = (path = '') => ({ html: 'html', htm: 'html', svg: 'html', xml: 'html', vue: 'html', css: 'css', scss: 'css', js: 'js', mjs: 'js', cjs: 'js', ts: 'ts', tsx: 'jsx', jsx: 'jsx', json: 'json', md: 'md', markdown: 'md' })[path.split('.').pop().toLowerCase()] || 'text';
 const EMMET_SYNTAX = { html: 'html', css: 'css' };
 
 function configured(lang, ro) {
@@ -130,7 +133,7 @@ function configured(lang, ro) {
   if (s.indentGuides) ext.push(indentGuidePlugin());
   ext.push(EditorState.tabSize.of(Number(s.tabSize)), indentUnit.of(s.useTabs ? '\t' : ' '.repeat(Number(s.tabSize))));
   if (s.closeBrackets && !ro) ext.push(closeBrackets(), keymap.of(closeBracketsKeymap));
-  if (s.autocomplete && !ro) ext.push(extraCompletions[lang], autocompletion({ icons: true, activateOnTyping: true, maxRenderedOptions: 40 }), Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }, ...completionKeymap])));
+  if (s.autocomplete && !ro) ext.push(extraCompletions[lang] || [], autocompletion({ icons: true, activateOnTyping: true, maxRenderedOptions: 40 }), Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }, ...completionKeymap])));
   if (s.emmet && EMMET_SYNTAX[lang] && !ro) { if (lazy.emmet) ext.push(lazy.emmet.abbreviationTracker({ syntax: EMMET_SYNTAX[lang] }), keymap.of([{ key: 'Tab', run: lazy.emmet.expandAbbreviation }])); else need('emmet'); }
   ext.push(drawSelection({ cursorBlinkRate: Number(s.cursorBlink) }));
   return ext;
@@ -147,7 +150,7 @@ export function createEditor(parent, { lang, doc = '', onChange, onSelection, re
       indentOnInput(), syntaxHighlighting(highlight), bracketMatching(), rectangularSelection(), crosshairCursor(),
       highlightSelectionMatches(), lineMarkField, markGutter,
       keymap.of([...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]),
-      LANGS[lang](), baseTheme,
+      (LANGS[lang] || LANGS.text)(), baseTheme,
       roComp.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) onChange?.(u.state.doc.toString(), u);

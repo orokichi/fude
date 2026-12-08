@@ -51,8 +51,10 @@ export async function rank(query, texts) {
   return docs.map((d) => { let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * q[i]; return s; });
 }
 
+export async function size() { const { cacheBytes } = await import('./localllm.js'); return cacheBytes('multilingual-e5'); }
+
 export async function remove() {
   pipe = null; vecCache.clear();
   localStorage.removeItem(READY);
-  try { for (const k of await caches.keys()) if (/transformers/.test(k)) await caches.delete(k); } catch {}
+  try { for (const k of await caches.keys()) if (/transformers/.test(k)) { const c = await caches.open(k); for (const r of await c.keys()) if (r.url.includes('multilingual-e5')) await c.delete(r); } } catch {}
 }

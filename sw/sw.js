@@ -1,4 +1,4 @@
-// Codepilot service worker — offline app shell. Generated at build time.
+// Code Studio service worker — offline app shell. Generated at build time.
 const VERSION = '__VERSION__';
 const SHELL = 'cp-shell-' + VERSION;
 const RUNTIME = 'cp-runtime';

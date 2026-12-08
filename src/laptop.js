@@ -61,6 +61,12 @@ export function initLaptop(app, root, { icon, settings, brandIcon }) {
   // ---------- command palette ----------
   const click = (act) => () => root.querySelector(`[data-act="${act}"]`)?.click();
   const COMMANDS = () => [
+    { id: 'home', label: 'ホームへ', icon: 'grid', keys: 'Ctrl+Shift+H', run: () => app.studio?.show('home') },
+    { id: 'm-code', label: 'コード（ペン）モード', icon: 'grid', run: () => app.studio?.show('code') },
+    { id: 'm-project', label: 'プロジェクトモード', icon: 'folder', run: () => app.studio?.show('project') },
+    { id: 'm-docs', label: 'ドキュメントモード', icon: 'edit', run: () => app.studio?.show('docs') },
+    { id: 'm-notes', label: 'ノートモード', icon: 'bookmark', run: () => app.studio?.show('notes') },
+    { id: 'm-agent', label: 'エージェントモード', icon: 'spark', ai: true, run: () => app.studio?.show('agent') },
     { id: 'run', label: '実行', icon: 'play', keys: 'Ctrl+Enter', run: click('run') },
     { id: 'save', label: '保存', icon: 'save', keys: 'Ctrl+S', run: click('save') },
     { id: 'share', label: '公開リンクを作る', icon: 'share', run: click('share') },

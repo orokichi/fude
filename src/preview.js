@@ -1,5 +1,5 @@
 // Builds the sandboxed document for the preview iframe
-const HOOK = `<script>(function(){
+export const HOOK = `<script>(function(){
 var send=function(type,args){try{parent.postMessage({__fude:1,type:type,args:args.map(function(a){
  try{if(a instanceof Error)return a.name+': '+a.message;if(typeof a==='object'&&a!==null){if(a instanceof Element)return a.outerHTML.slice(0,300);return JSON.stringify(a,null,2)}return String(a)}catch(e){return String(a)}})},'*')}catch(e){}};
 ['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){send(k,[].slice.call(arguments));o&&o.apply(console,arguments)}});
@@ -10,7 +10,7 @@ window.addEventListener('message',function(e){if(e.data&&e.data.__fudeEval){try{
 window.addEventListener('load',function(){parent.postMessage({__fude:1,type:'loaded',args:[]},'*')});
 })();<\/script>`;
 
-export function buildDocument({ html = '', css = '', js = '' }, { hook = true, title = 'Codepilot Pen' } = {}) {
+export function buildDocument({ html = '', css = '', js = '' }, { hook = true, title = 'Code Studio Pen' } = {}) {
   const hasHtmlTag = /<html[\s>]/i.test(html);
   const style = `<style>\n${css}\n</style>`;
   const script = `<script>\n${js.replace(/<\/script>/gi, '<\\/script>')}\n<\/script>`;
