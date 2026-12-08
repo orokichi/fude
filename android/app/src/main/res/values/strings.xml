@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Code Studio</string>
+    <string name="a11y_label">Code Studio エージェント</string>
+    <string name="a11y_description">Code Studio の AI エージェントが、あなたの指示で画面の内容を読み取り、タップ・入力・スクロール・戻る・アプリ起動を行います。エージェントの実行中だけ操作し、取得した内容はこの端末の Code Studio 内にだけ保存されます。</string>
+</resources>

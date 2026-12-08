@@ -2,7 +2,7 @@
 import { createEditor, langOf } from '../editor.js';
 import { HOOK } from '../preview.js';
 import { renderMarkdown } from '../md.js';
-import { projects, newProject, bundle, esc, download, fmtDate } from './store.js';
+import { projects, docs, notes, newProject, bundle, esc, download, fmtDate } from './store.js';
 
 export function mount(el, app, st) {
   const { icon, toast } = app;
@@ -79,7 +79,7 @@ export function mount(el, app, st) {
   function renderSide() {
     el.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === side));
     if (side === 'files') {
-      sideEl.innerHTML = `<div class="pj-side-head"><b>エクスプローラー</b><span><button class="icon-btn sm" data-a="newfile" title="新しいファイル">${icon('plus', 15)}</button><button class="icon-btn sm" data-a="newdir" title="新しいフォルダー">${icon('folder', 15)}</button></span></div><div class="pj-tree">${tree()}</div><p class="pj-hint">右クリックで名前の変更・削除</p>`;
+      sideEl.innerHTML = `<div class="pj-side-head"><b>エクスプローラー</b><span><button class="icon-btn sm" data-a="newfile" title="新しいファイル">${icon('plus', 15)}</button><button class="icon-btn sm" data-a="newdir" title="新しいフォルダー">${icon('folder', 15)}</button></span></div><div class="pj-tree">${tree()}</div><p class="pj-hint">右クリックで名前の変更・削除</p>${links()}`;
       highlightTree();
     } else if (side === 'search') {
       sideEl.innerHTML = `<div class="pj-side-head"><b>検索</b></div><input class="pj-q" placeholder="すべてのファイルを検索" spellcheck="false"><div class="pj-results"></div>`;
@@ -93,6 +93,10 @@ export function mount(el, app, st) {
     } else {
       sideEl.innerHTML = `<div class="pj-side-head"><b>プロジェクト</b><button class="icon-btn sm" data-a="newproj" title="新しいプロジェクト">${icon('plus', 15)}</button></div>${projects.list().map((p) => `<div class="pj-row proj ${p.id === proj.id ? 'sel' : ''}" data-p="${p.id}">${icon('folder', 14)}<span>${esc(p.name)}</span><small>${fmtDate(p.updated)}</small></div>`).join('')}`;
     }
+  }
+  function links() {
+    const ls = (proj.links || []).map((l) => { const it = l.kind === 'doc' ? docs.get(l.id) : notes.get(l.id); if (!it) return ''; const t = l.kind === 'doc' ? it.title : (it.body || '').split('\n')[0].replace(/^#+\s*/, '').slice(0, 40); return `<div class="pj-row" data-go="${l.kind === 'doc' ? 'docs' : 'notes'}" data-oid="${l.id}">${icon(l.kind === 'doc' ? 'edit' : 'bookmark', 14)}<span>${esc(t || '無題')}</span></div>`; }).join('');
+    return ls ? `<div class="pj-side-head"><b>関連ドキュメント・ノート</b></div>${ls}` : '';
   }
   const highlightTree = () => el.querySelectorAll('.pj-row.file').forEach((r) => r.classList.toggle('sel', r.dataset.f === proj.active));
 

@@ -1016,3 +1016,19 @@ button.busy { animation: pulse 1s ease-in-out infinite; } @keyframes pulse { 50%
 .stor-name { flex: 1; } .stor-size { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; } .stor-keep { font-size: 11px; min-width: 70px; text-align: center; }
 .stor-all { background: var(--surface-2); }
 html.offline:not(.local-ai) .sv .ai-only, html.offline:not(.local-ai) .sv-modes [data-go=agent] { display: none !important; }
+.ag-q { font-size: 13px; color: var(--fg) !important; }
+.ag-prog { display: flex; align-items: center; gap: 8px; }
+.ag-srcs { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 12px; }
+.ag-srcs a { color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ag-srcs a:hover { color: var(--fg); text-decoration: underline; }
+.ag-open { margin-top: 6px; font-size: 12px; }
+.ag-args { font-size: 11.5px; color: var(--muted); }
+.ag-lognote { cursor: pointer; } .ag-lognote input { margin: 0 2px 0 0; }
+html:not(.android-app) .ag-lognote { display: none; }
+/* Android app: compact layout on phones */
+@media (max-width: 760px) {
+  .ag, .dc, .nt, .pj { grid-template-columns: 1fr !important; }
+  .ag-side, .ag-prev, .dc-side, .nt-side, .pj-act, .pj-side, .pj-prev { display: none; }
+  .sv-modes span, .sv-brand span { display: none; }
+  .home { padding: 24px 16px; } .home-modes { grid-template-columns: 1fr 1fr; }
+  .dc-split { grid-template-columns: 1fr; } .dc-prev { display: none; }
+}

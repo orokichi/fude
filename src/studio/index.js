@@ -18,6 +18,7 @@ const MODES = [
 
 export function initStudio(app) {
   const { icon } = app;
+  if (window.CodeStudioAndroid) document.documentElement.classList.add('android-app');
   const host = document.createElement('div');
   host.className = 'studio-host';
   document.body.appendChild(host);
@@ -49,7 +50,7 @@ export function initStudio(app) {
 
   host.addEventListener('click', (e) => {
     if (e.target.closest('[data-home]')) { st.show('home'); return; }
-    const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); st.show(g.dataset.go, g.dataset.arg); }
+    const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); st.show(g.dataset.go, g.dataset.oid ? { id: g.dataset.oid } : g.dataset.arg); }
   });
   // brand icon on the code screen opens Home
   document.querySelector('.topbar .brand')?.addEventListener('click', (e) => { e.preventDefault(); st.show('home'); });
